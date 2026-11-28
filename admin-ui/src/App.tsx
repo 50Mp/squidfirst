@@ -2,15 +2,20 @@ import {MobileTabIcon} from './components/mobile-tab-icon';
 import {OrderWorkspace} from './screens/order-workspace';
 import {orderListPath} from './order-navigation';
 import {useNavigationCounts} from './hooks/use-navigation-counts';
+import {usePreviewPageMotion} from './hooks/use-preview-page-motion';
 import {useWideWorkspace} from './hooks/use-wide-workspace';
 import {NavigationCount} from './components/navigation-count';
 import {PullToRefresh} from './pull-refresh';
-import {Fragment,useEffect,useState} from 'react';
+import {Fragment,lazy,Suspense,useEffect,useState} from 'react';
 import {LayoutDashboard,ClipboardList,MessagesSquare,SlidersHorizontal,RefreshCw,ShieldCheck,WifiOff,UserRound,Search,Package,Store as StoreIcon,TrendingUp} from 'lucide-react';
 import {api,refreshAll,navigate} from './api';import {SquidMark,Loading,ErrorBox} from './components';import {Overview} from './screens/overview';import {Chats,ChatRoom,Customer} from './screens/chats';import {Store,Sources,ExchangeRate} from './screens/store';import {Games,Products,GamePackages,ProductEditor} from './screens/products';import {ShopSettings,Audit,Backups} from './screens/settings';
 
 const tabs=[['/',LayoutDashboard,'ภาพรวม'],['/orders',ClipboardList,'ออเดอร์'],['/chats',MessagesSquare,'แชท'],['/store',SlidersHorizontal,'จัดการร้าน']] as const;
 const desktopLinks=[['/store/products',Package,'เกมและแพ็กเกจ'],['/store/sources',StoreIcon,'ซัพพลายเออร์'],['/store/pricing',TrendingUp,'ราคาขายและกำไร']] as const;
+const ExpoPreview=import.meta.env.VITE_EXPO_FLOW_PREVIEW
+ && ['localhost','127.0.0.1'].includes(location.hostname)
+ && new URLSearchParams(location.search).get('ui')==='expo-flow'
+ ? lazy(()=>import('virtual:expo-overview')) : null;
 
 function OrderSearch(){
  const [search,setSearch]=useState('');
@@ -25,6 +30,7 @@ export default function App(){const [session,setSession]=useState<'loading'|'rea
  useEffect(()=>{if(session!=='ready')return;let stopped=false,cursor='0';const poll=async()=>{if(stopped||document.hidden)return;try{const data=await api('/events?after='+cursor);if(stopped)return;cursor=data.next_cursor;setConnected(true);if(data.data.length)refreshAll();window.dispatchEvent(new Event('admin:navigation-refresh'));}catch{if(!stopped)setConnected(false);}};void poll();const timer=setInterval(poll,4000),foreground=()=>{if(!document.hidden){refreshAll();void poll();}},expired=()=>{setSession('locked');setError('เซสชันหมดอายุ กรุณาปิดแล้วเปิดใหม่จาก Telegram');};document.addEventListener('visibilitychange',foreground);window.addEventListener('admin:unauthorized',expired);return()=>{stopped=true;clearInterval(timer);document.removeEventListener('visibilitychange',foreground);window.removeEventListener('admin:unauthorized',expired);};},[session]);
  const navigation=useNavigationCounts(session==='ready');
  const wide=useWideWorkspace();
+ const previewPage=usePreviewPageMotion(path,Boolean(ExpoPreview)&&session==='ready');
  if(session!=='ready')return <div className="auth-page"><div className={session==='loading'?'auth-mark auth-mark-loading':'auth-mark'}><SquidMark/></div><h1>Squid first</h1><p>พื้นที่จัดการร้าน</p>{session==='loading'?<Loading/>:<><ShieldCheck size={28}/><ErrorBox message={error}/><p className="footnote">เฉพาะบัญชีแอดมินที่ได้รับสิทธิ์</p></>}</div>;
  const [pathname,query]=path.split('?');
  const compareCatalog=new URLSearchParams(query).get('compare')==='1';
@@ -36,7 +42,9 @@ export default function App(){const [session,setSession]=useState<'loading'|'rea
  const connectionLabel=healthy?'ระบบปกติ':online?'กำลังเชื่อมต่อ':'ออฟไลน์';
  const currentDesktopLink=desktopLinks.find(([url])=>pathname===url||pathname.startsWith(url+'/'))?.[0];
  const desktopLink=([url,Icon,label]:(typeof desktopLinks)[number])=><a key={url} className="desktop-nav-link" href={'#'+url} aria-current={currentDesktopLink===url?'page':undefined}><Icon size={19}/>{label}</a>;
- return <div className={'app-shell'+(chatMode?' chat-mode':'')+(parts[0]==='orders'?' order-mode':'')+(overviewMode?' overview-mode':'')+(storeDetail?' store-detail-shell':'')}>
+ return <>{ExpoPreview&&<div className="expo-flow-overview" hidden={!overviewMode} style={overviewMode?{height:'100dvh',display:'flex',flexDirection:'column'}:undefined}>
+  <Suspense fallback={<Loading/>}><ExpoPreview navigate={navigate}/></Suspense>
+ </div>}{(!ExpoPreview||!overviewMode)&&<div className={'app-shell'+(chatMode?' chat-mode':'')+(parts[0]==='orders'?' order-mode':'')+(overviewMode?' overview-mode':'')+(storeDetail?' store-detail-shell':'')}>
   <PullToRefresh key={path}/>
   <aside className="sidebar">
    <button className="brand" onClick={()=>navigate('/')}><SquidMark/><span>Squid first<small>Operations Portal</small></span></button>
@@ -63,8 +71,8 @@ export default function App(){const [session,setSession]=useState<'loading'|'rea
     <span className="admin-avatar" aria-label="บัญชีแอดมิน"><UserRound size={20} aria-hidden="true"/></span><span className="desktop-owner">เจ้าของร้าน</span>
    </div>
    {!online&&<div className="offline-banner"><WifiOff size={16}/>ออฟไลน์ ข้อมูลที่แสดงอาจยังไม่อัปเดต</div>}
-   <main key={parts[0]}>{screen}</main>
+   <main key={parts[0]} ref={previewPage}>{screen}</main>
    <footer className="app-footer">Squid first · Admin workspace <span>UTC+7</span></footer>
   </div>
- </div>;
+ </div>}</>;
 }

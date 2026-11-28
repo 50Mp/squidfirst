@@ -1,0 +1,13 @@
+@font-face {
+  font-family: "Stitch Order Read";
+  src: url("../fonts/stitch-order-read.woff2?no-inline") format("woff2");
+  font-display: block;
+}
+.order-detail-read-notice { display:grid; gap:8px; padding:16px; border-radius:12px; color:#93000a; background:#ffdad6; box-shadow:0 1px 2px #0000000d; }
+.order-detail-read-heading { display:flex; align-items:flex-start; gap:8px; }
+.order-detail-read-heading h2 { color:#93000a; font-size:16px; line-height:24px; font-weight:600; }
+.order-detail-read-heading p { margin-top:4px; font-size:12px; line-height:18px; }
+.order-detail-read-icon { display:grid; place-items:center; flex:none; width:36px; height:36px; margin-top:2px; border-radius:8px; background:#ba1a1a; color:white; box-shadow:0 1px 2px #0000000d; }
+.order-detail-read-actions { display:flex; align-items:center; justify-content:flex-end; gap:8px; padding-top:4px; font-size:12px; line-height:18px; }
+.order-detail-read-actions button { display:inline-flex; align-items:center; justify-content:center; flex:none; gap:6px; min-height:44px; padding:6px 14px; border-radius:8px; background:#2563eb; color:#fff; font-size:13px; font-weight:500; box-shadow:0 1px 2px #0000000d; }
+.order-detail-read-notice .stitch-symbol { font-family:"Stitch Order Read"; }

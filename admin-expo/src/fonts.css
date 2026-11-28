@@ -1,0 +1,12 @@
+@font-face {
+  font-family: 'Inter Variable';
+  src: url('/admin-app-expo/fonts/inter-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Expo Stitch Material Symbols';
+  src: url('/admin-app-expo/fonts/stitch-material-symbols.woff2') format('woff2');
+  font-display: block;
+}

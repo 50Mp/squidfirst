@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {ErrorBox} from '../components';
-import {StitchIcon} from './stitch-icon';
+import {RefreshCw, User, X} from 'lucide-react';
 
 const reasons=[
  {code:'amount_mismatch',label:'ยอดไม่ตรง',description:'ยอดโอนในสลิปไม่ตรงกับยอดที่สั่งซื้อ',message:'ยอดโอนไม่ตรงกับยอดคำสั่งซื้อ กรุณาส่งสลิปที่ถูกต้อง'},
@@ -48,13 +48,13 @@ export function SlipIssueSheet({reference,amount,product,customer,busy,blocked,e
    <header className="slip-issue-header">
     <span className="slip-issue-handle" aria-hidden="true"/>
     <h2 id="slip-issue-title">แจ้งปัญหาสลิป</h2>
-    <button type="button" className="quiet icon-button" aria-label="ปิด" disabled={busy} onClick={()=>dialog.current?.close()}><StitchIcon name="close" size={20}/></button>
+    <button type="button" className="quiet icon-button" aria-label="ปิด" disabled={busy} onClick={()=>dialog.current?.close()}><X size={20} aria-hidden="true"/></button>
    </header>
    <div className="slip-issue-body">
     <div className="slip-issue-order">
      <div><strong>#{reference}</strong><small>รอตรวจสอบสลิป</small><b>{amount}</b></div>
      <strong className="slip-issue-product" title={product}>{product}</strong>
-     {customer&&<span>ลูกค้า: {customer}</span>}
+     {customer&&<span className="slip-issue-customer"><User size={14} aria-hidden="true"/>ลูกค้า: {customer}</span>}
     </div>
     <fieldset disabled={busy} className="slip-issue-reasons">
      <legend className="sr-only">สาเหตุที่พบปัญหา</legend>
@@ -76,7 +76,7 @@ export function SlipIssueSheet({reference,amount,product,customer,busy,blocked,e
     <ErrorBox message={error}/>
    </div>
    <footer className="slip-issue-footer">
-    <button type="submit" className="primary wide" disabled={busy||blocked||!message.trim()}><StitchIcon name="sync" size={18}/>{busy?'กำลังบันทึก…':'ขอส่งสลิปใหม่'}</button>
+    <button type="submit" className="primary wide" disabled={busy||blocked||!message.trim()}><RefreshCw size={20} aria-hidden="true"/>{busy?'กำลังบันทึก…':'ขอส่งสลิปใหม่'}</button>
     <button type="button" className="secondary wide" disabled={busy} onClick={()=>dialog.current?.close()}>ยกเลิก</button>
    </footer>
   </form>

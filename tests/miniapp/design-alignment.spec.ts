@@ -434,6 +434,9 @@ test('mobile slip issue saves a reason and keeps the internal note separate',asy
  await report.click();
  const sheet=page.getByRole('dialog',{name:'แจ้งปัญหาสลิป'});
  await expect(sheet.getByRole('radio')).toHaveCount(5);
+ await page.setViewportSize({width:390,height:884});
+ await page.screenshot({path:'artifacts/expo-a01/b04-slip-issue-390.png'});
+ await page.setViewportSize({width:390,height:844});
  await sheet.getByRole('button',{name:'ยกเลิก',exact:true}).click();
  await expect(report).toBeFocused();
  await report.click();
@@ -483,7 +486,7 @@ test('mobile order actions wait for the updated revision and can complete after 
  await expect(page.getByRole('alert')).toBeVisible();
  await expect(issue).toBeDisabled();
  failRead=false;
- await page.getByRole('button',{name:'ลองโหลดอีกครั้ง'}).click();
+ await page.getByRole('button',{name:'ลองใหม่',exact:true}).click();
  await issue.click();
  await expect(page.locator('.stitch-detail-meta .status')).toHaveText('พบปัญหา');
  await expect(page.getByRole('button',{name:'เติมสำเร็จ',exact:true})).toHaveCount(0);

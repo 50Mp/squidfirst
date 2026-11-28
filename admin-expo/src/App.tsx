@@ -4,12 +4,13 @@ import {Header, Tabs} from './Chrome';
 import {Overview} from './Overview';
 import {useOverviewData} from './overview-data';
 import {colors, type} from './theme';
+import './fonts.css';
 
 function go(path: string) {
   if (path !== '/') window.location.assign('/admin-app/#' + path);
 }
 
-export default function App() {
+export default function App({navigate = go}: {navigate?: (path: string) => void} = {}) {
   const {data, session, online, reload, reconnect} = useOverviewData();
   const sessionMessage = session === 'expired' ? 'เซสชันหมดอายุ กรุณาปิดแล้วเปิดใหม่จาก Telegram'
     : session === 'locked' ? 'เปิดแอปนี้จาก Telegram ด้วยบัญชีเจ้าของร้าน'
@@ -19,9 +20,9 @@ export default function App() {
       {session === 'ready' ? <View style={styles.app}>
         <Header online={online} connected={Boolean(data.navigation.value) && !data.navigation.failed} />
         <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
-          <Overview data={data} online={online} go={go} retry={reload} />
+          <Overview data={data} online={online} go={navigate} retry={reload} />
         </ScrollView>
-        <Tabs go={go} unread={data.navigation.value?.unread_chat_rooms ?? null}
+        <Tabs go={navigate} unread={data.navigation.value?.unread_chat_rooms ?? null}
           pending={data.navigation.value?.pending_review_orders ?? null} />
       </View> : <View style={styles.session}>
         <Text accessibilityRole="header" aria-level={1} style={styles.title}>Squid first</Text>

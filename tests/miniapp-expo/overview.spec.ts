@@ -30,18 +30,21 @@ test('Expo overview loads its fonts, reads dashboard data and opens the original
   const fonts = await page.evaluate(async () => {
     await document.fonts.ready;
     const context = document.createElement('canvas').getContext('2d')!;
-    context.font = '22px "Stitch Material Symbols"';
+    context.font = '22px "Expo Stitch Material Symbols"';
     return {
-      iconLoaded: [...document.fonts].some(font => font.family.includes('Stitch Material Symbols') && font.status === 'loaded'),
+      iconLoaded: [...document.fonts].some(font => font.family.includes('Expo Stitch Material Symbols') && font.status === 'loaded'),
       interLoaded: [...document.fonts].some(font => font.family.includes('Inter Variable') && font.status === 'loaded'),
-      icons: ['dashboard', 'receipt_long', 'chat_bubble_outline', 'settings', 'person', 'sports_esports', 'compare_arrows', 'chevron_right']
+      icons: ['dashboard', 'receipt_long', 'chat', 'storefront', 'person', 'sports_esports', 'compare_arrows', 'chevron_right', 'chat_bubble_outline', 'payments', 'account_balance_wallet']
         .map(icon => Math.round(context.measureText(icon).width)),
     };
   });
   expect(fonts.iconLoaded).toBe(true);
   expect(fonts.interLoaded).toBe(true);
-  expect(fonts.icons).toEqual(Array(8).fill(22));
+  expect(fonts.icons).toEqual(Array(11).fill(22));
   expect(errors).toEqual([]);
+
+  await page.setViewportSize({width: 390, height: 1451});
+  await page.screenshot({path: 'artifacts/expo-a01/a01-queue-390.png'});
 
   await page.getByRole('button', {name: 'เปิดคิวตรวจสลิป'}).click();
   await expect(page).toHaveURL(/\/admin-app\/#\/orders\?status=payment_review/);

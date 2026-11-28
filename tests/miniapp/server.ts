@@ -106,7 +106,9 @@ if(preview||designPreview){
   const query=request.query as {order?:unknown;ui?:unknown};
   const requested=query?.order;
   const order=typeof requested==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(requested)?requested:null;
-  const location=expoOverview&&query?.ui==='expo'?'/admin-app-expo/':designPreview?'/admin-app/?design_preview=1'+(order?'#/orders/'+order:''):'/admin-app/';
+  const location=expoOverview&&query?.ui==='expo'?'/admin-app-expo/'
+   :expoOverview&&query?.ui==='expo-flow'?'/admin-app/?design_preview=1&ui=expo-flow#/'
+   :designPreview?'/admin-app/?design_preview=1'+(order?'#/orders/'+order:''):'/admin-app/';
   return reply.header('Set-Cookie',cookies).header('Cache-Control','no-store').redirect(location);
  });
 }

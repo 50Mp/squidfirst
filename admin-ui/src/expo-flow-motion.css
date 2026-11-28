@@ -1,0 +1,11 @@
+/* Animate only the entering page. Keep navigation and the cached Expo view mounted. */
+@media (prefers-reduced-motion: no-preference) {
+  .expo-flow-overview:not([hidden]) {
+    animation: expo-flow-enter 160ms ease-out;
+  }
+}
+
+@keyframes expo-flow-enter {
+  from { opacity: 0.65; }
+  to { opacity: 1; }
+}

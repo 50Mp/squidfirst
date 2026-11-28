@@ -1,0 +1,41 @@
+.order-list-skeleton { --skeleton-high: #e6e8ea; --skeleton-highest: #e0e3e5; }
+.order-filter-skeleton { margin-bottom:8px; }
+.order-skeleton-search { display:flex; align-items:center; gap:10px; padding:10px 14px; border-radius:12px; background:#fff; color:#737686; box-shadow:0 1px 2px #0000000d; font-size:14px; line-height:20px; }
+.order-skeleton-search > i { margin-left:auto; flex:none; width:20px; height:20px; border-radius:6px; background:#eceef0; }
+.order-skeleton-chips { display:flex; gap:8px; overflow:hidden; padding-top:16px; padding-bottom:4px; }
+.order-skeleton-chips > span { flex:none; display:grid; place-items:center; height:32px; padding:0 16px; border-radius:999px; background:#eceef0; }
+.order-skeleton-chips > span:first-child { background:#dbe1ff; }
+.order-skeleton-chips i { display:block; height:12px; border-radius:999px; background:#c3c6d780; }
+.order-skeleton-chips > span:first-child i { background:#004ac640; }
+@font-face {
+  font-family: "Stitch Progress Activity";
+  src: url("../fonts/stitch-progress-activity.woff2?no-inline") format("woff2");
+  font-display: block;
+}
+.order-skeleton-notice { display:flex; align-items:flex-start; gap:12px; padding:14px; border-radius:12px; background:#f2f4f6; box-shadow:0 1px 2px #0000000d; }
+.order-skeleton-spinner { display:grid; place-items:center; flex:none; width:32px; height:32px; margin-top:2px; border-radius:50%; color:#004ac6; background:#dbe1ff; }
+.order-skeleton-spinner .order-skeleton-progress { font-family:"Stitch Progress Activity"; font-size:18px; }
+.order-skeleton-notice strong { font-size:16px; line-height:24px; }
+.order-skeleton-notice p { margin-top:2px; color:#434655; font-size:12px; line-height:18px; }
+.order-skeleton-cards { display:grid; gap:16px; padding-top:16px; }
+.order-skeleton-card { display:grid; gap:12px; padding:16px; background:#fff; border-radius:12px; box-shadow:0 1px 2px #0000000d; overflow:hidden; }
+.order-skeleton-top,.order-skeleton-product,.order-skeleton-total { display:flex; align-items:center; }
+.order-skeleton-top { gap:8px; padding-bottom:4px; }
+.order-skeleton-top > span,.order-skeleton-lines > span,.order-skeleton-total span { display:block; height:16px; border-radius:4px; background:var(--skeleton-high); }
+.order-skeleton-top > .order-skeleton-dot { width:10px; height:10px; border-radius:50%; }
+.order-skeleton-top > .order-skeleton-status { margin-left:auto; height:20px; border-radius:999px; background:var(--skeleton-highest); }
+.order-skeleton-product { gap:12px; padding-top:2px; }
+.order-skeleton-game { display:grid; place-items:center; flex:none; width:48px; height:48px; border-radius:12px; color:#c4c6cb; background:var(--skeleton-high); }
+.order-skeleton-lines { display:grid; gap:6px; flex:1; }
+.order-skeleton-lines > span:last-child { height:12px; background:#eceef0; }
+.order-skeleton-total { justify-content:space-between; padding:8px 12px; border-radius:8px; background:#f2f4f599; }
+.order-skeleton-total > div { display:grid; gap:4px; }
+.order-skeleton-total span:first-child { width:48px; height:10px; background:var(--skeleton-highest); }
+.order-skeleton-total span:nth-child(2) { height:20px; }
+.order-skeleton-total > .order-skeleton-action { width:96px; height:32px; border-radius:8px; background:var(--skeleton-highest); }
+@media (prefers-reduced-motion: no-preference) {
+  .order-skeleton-search > span:not(.stitch-symbol),.order-filter-skeleton i { animation:order-skeleton-pulse 2s ease-in-out infinite; }
+  .order-skeleton-card span:not(.stitch-symbol),.order-skeleton-game { animation:order-skeleton-pulse 2s ease-in-out infinite; }
+  .order-skeleton-progress { animation:spin 1s linear infinite; }
+}
+@keyframes order-skeleton-pulse { 50% { opacity:.5; } }

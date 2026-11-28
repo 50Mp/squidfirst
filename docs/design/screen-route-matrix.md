@@ -4,6 +4,7 @@ Baseline d65fc6f · 23 November 2026 · Stitch project 9946906478898127464.
 Current metadata, HTML and screenshots for 11 canonical references were retrieved and visually inspected in this execution. Local source artifacts are under `.stitch/2026-11-23/phase-one-source/` and remain excluded from Git.
 
 Use the [mobile Flow index](mobile-flow-index.md) for the current Flow A–H codes and the overview state frames.
+Use the [UI flow handoff registry](ui-flow-handoff.md) for stable screen and state codes, entry points, return paths, and acceptance criteria on Mobile and Web.
 
 ## First-release flow ownership
 

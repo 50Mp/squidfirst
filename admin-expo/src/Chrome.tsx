@@ -7,7 +7,7 @@ export interface IconProps {
   readonly size?: number;
 }
 export function Icon({name, color = colors.blue, size = 22}: IconProps) {
-  return <Text aria-hidden style={{fontFamily: 'Stitch Material Symbols', color, fontSize: size, lineHeight: size, width: size, height: size}} numberOfLines={1}>{name}</Text>;
+  return <Text aria-hidden style={{fontFamily: 'Expo Stitch Material Symbols', color, fontSize: size, lineHeight: size, width: size, height: size}} numberOfLines={1}>{name}</Text>;
 }
 
 export interface DotProps {readonly color: string; readonly size?: number}
@@ -43,8 +43,8 @@ export function Header({online, connected}: HeaderProps) {
 const tabs = [
   {path: '/', name: 'ภาพรวม', icon: 'dashboard'},
   {path: '/orders', name: 'ออเดอร์', icon: 'receipt_long'},
-  {path: '/chats', name: 'แชท', icon: 'chat_bubble_outline'},
-  {path: '/store', name: 'จัดการร้าน', icon: 'settings'},
+  {path: '/chats', name: 'แชท', icon: 'chat'},
+  {path: '/store', name: 'จัดการร้าน', icon: 'storefront'},
 ];
 export interface TabsProps {
   readonly go: (path: string) => void;
@@ -60,7 +60,7 @@ export function Tabs({go, unread, pending}: TabsProps) {
       return <Pressable key={path} accessibilityRole="tab" accessibilityState={{selected}}
         accessibilityLabel={count ? name + ' ' + count + ' รายการ' : name}
         onPress={() => go(path)} style={styles.tab}>
-        <View><Icon name={icon} color={color} /><Badge count={count} /></View>
+        <View><Icon name={icon} size={24} color={color} /><Badge count={count} /></View>
         <Text style={[type.caption, {color}]}>{name}</Text>
       </Pressable>;
     })}

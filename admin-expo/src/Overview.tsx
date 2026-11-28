@@ -25,11 +25,12 @@ function money(value: string | null | undefined) {
 }
 const dateTime = new Intl.DateTimeFormat('th-TH', {timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'});
 
-interface MetricProps {readonly label: string; readonly value: string | number; readonly note?: string; readonly warning?: boolean}
-function Metric({label, value, note, warning}: MetricProps) {
-  return <View style={styles.metric}>
-    <Text style={styles.secondary}>{label}</Text>
-    <Text style={[styles.metricValue, warning && styles.warning]}>{value}</Text>
+interface MetricProps {readonly label: string; readonly value: string | number; readonly note?: string; readonly icon?: string; readonly warning?: boolean}
+function Metric({label, value, note, icon, warning}: MetricProps) {
+  return <View style={[styles.metric, icon && styles.dailyMetric]}>
+    <Text style={icon ? styles.dailyLabel : styles.secondary}>{label}</Text>
+    {icon && <View style={styles.dailyIcon}><Icon name={icon} size={16} color="#004ac6" /></View>}
+    <Text style={[styles.metricValue, icon && styles.dailyValue, warning && styles.warning]}>{value}</Text>
     {note && <Text style={styles.caption}>{note}</Text>}
   </View>;
 }
@@ -85,15 +86,13 @@ export function Overview({data, online, go, retry}: OverviewProps) {
       <Icon name="chevron_right" color={colors.muted} size={20} />
     </Pressable>
 
-    <View accessibilityLabel="สถิติวันนี้" style={styles.panel}>
-      <View style={styles.row}>
-        <Metric label="ยอดขายวันนี้" value={money(summary?.revenue_usd)} note="จากออเดอร์ที่เติมสำเร็จ" />
-        <View style={styles.verticalLine} />
+    <View accessibilityLabel="สถิติวันนี้" style={styles.dailyStats}>
+      <View style={[styles.row, styles.dailyRow]}>
+        <Metric label="ยอดขายวันนี้" value={money(summary?.revenue_usd)} note="จากออเดอร์ที่เติมสำเร็จ" icon="payments" />
         <Metric label="กำไรขั้นต้น" value={money(summary?.estimated_gross_profit_usd)}
-          note={summary?.missing_cost_count ? 'ข้อมูลต้นทุนไม่ครบ' : 'ก่อนหักค่าใช้จ่ายอื่น'} />
+          note={summary?.missing_cost_count ? 'ข้อมูลต้นทุนไม่ครบ' : 'ก่อนหักค่าใช้จ่ายอื่น'} icon="account_balance_wallet" />
       </View>
-      <View style={styles.horizontalLine} />
-      <View style={styles.row}>
+      <View style={[styles.row, styles.panel]}>
         <Metric label="ออเดอร์สำเร็จ" value={summary ? summary.counts.completed ?? 0 : '—'} />
         <View style={styles.verticalLine} />
         <Metric label="สลิปรอตรวจ" value={slipCount ?? '—'} warning={Boolean(slipCount)} />
@@ -177,8 +176,17 @@ const styles = StyleSheet.create({
   semibold: {fontWeight: '600'},
   grow: {flex: 1, minWidth: 0},
   row: {flexDirection: 'row'},
+  dailyStats: {gap: 16},
+  dailyRow: {gap: 8},
   metric: {flex: 1, minWidth: 0, gap: 4, paddingVertical: 12, paddingHorizontal: 16},
+  dailyMetric: {gap: 8, paddingVertical: 16, borderRadius: 12, backgroundColor: '#ffffff',
+    boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)'},
+  dailyLabel: {...type.caption, lineHeight: 16, letterSpacing: 0.44, fontWeight: '600',
+    color: '#434655', minHeight: 28, paddingRight: 32, textAlignVertical: 'center'},
+  dailyIcon: {position: 'absolute', top: 16, right: 16, width: 28, height: 28, borderRadius: 14,
+    backgroundColor: '#e8eeff', alignItems: 'center', justifyContent: 'center'},
   metricValue: {...type.metric, color: colors.text},
+  dailyValue: {fontSize: 28, lineHeight: 34, letterSpacing: -0.56, color: '#0e1c31'},
   warning: {color: colors.warning},
   horizontalLine: {height: 1, backgroundColor: colors.line, marginHorizontal: 16},
   verticalLine: {width: 1, backgroundColor: colors.line, marginVertical: 12},

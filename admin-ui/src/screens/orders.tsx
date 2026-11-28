@@ -1,4 +1,6 @@
 import {StitchIcon} from '../components/stitch-icon';
+import {OrderFilterSkeleton, OrderListSkeleton} from '../components/order-list-skeleton';
+import {OrderDetailReadNotice} from '../components/order-detail-read-notice';
 import { OrderCard } from "../components/order-card";
 import { OrderTable } from "../components/order-table";
 import { ReadNotice } from "../components/read-notice";
@@ -230,7 +232,7 @@ export function Orders({ path, selectedId, desktop=false, toolbar=null }: Readon
         <button onClick={()=>filter({status:'issue'})}><AlertCircle size={16}/><b>{counts.issue??0}</b> พบปัญหา</button>
         <button disabled={busy||!counts.payment_review} onClick={openNextSlip}><Zap size={16}/>เปิดสลิปถัดไป</button>
       </div>}
-      <div className={desktop?"desktop-order-filters":undefined}>
+      {!desktop&&loading&&!data?<OrderFilterSkeleton/>:<div className={desktop?"desktop-order-filters":undefined}>
       <form
         className="search-bar"
         onSubmit={(e) => {
@@ -277,12 +279,12 @@ export function Orders({ path, selectedId, desktop=false, toolbar=null }: Readon
           </button>
         ))}
       </div>}
-      </div>
+      </div>}
   </>;
   return (
     <div className={'stitch-orders'+(desktop?' desktop-stitch-orders':'')}>
       {desktop?(toolbar&&createPortal(header,toolbar)):header}
-      {!desktop&&<div className="stitch-selection">
+      {!desktop&&data&&<div className="stitch-selection">
         <span><Check size={20} className="stitch-selection-mark"/>เลือกแล้ว <b>{selected.length}</b> รายการ</span>
         <button className="quiet" disabled={busy||rows.length===0} onClick={toggleAll}><SquareCheck size={15}/>{allSelected?"ล้างการเลือก":"เลือกทั้งหมด"}</button>
       </div>}
@@ -294,7 +296,7 @@ export function Orders({ path, selectedId, desktop=false, toolbar=null }: Readon
         {batchControls}
       </div>}
       {loading && !data ? (
-        <Loading />
+        desktop ? <Loading /> : <OrderListSkeleton />
       ) : desktop&&rows.length>0 ? (
         <OrderTable rows={rows} total={data?.counts?(status?counts[status]??0:allCount):undefined} activeId={selectedId} selection={selection} busy={busy||!!error} onToggle={toggleOrder} onToggleAll={toggleAll}/>
       ) : data ? (
@@ -336,8 +338,8 @@ export function Orders({ path, selectedId, desktop=false, toolbar=null }: Readon
           </button>
         )}
       </div>
-      {!desktop&&statusFilter}
-      {!desktop&&batchControls}
+      {!desktop&&(!loading||data)&&statusFilter}
+      {!desktop&&data&&batchControls}
     </div>
   );
 }
@@ -402,8 +404,12 @@ export function OrderDetail({
       setBusy(false);
     }
   }
-  if (loading && !o) return <Loading />;
-  if (!o) return <ReadNotice error={error}/>;
+  if (!o) return desktop ? (loading ? <Loading /> : <ReadNotice error={error}/>) : (
+    <div className="stitch-order-detail">
+      <PageHeader back={back} backIcon="chevron_left" title="รายละเอียดออเดอร์"/>
+      {error ? <OrderDetailReadNotice error={error} retrying={loading}/> : loading ? <Loading/> : null}
+    </div>
+  );
   const d = o.details,
     i = o.internal;
   const uid=d.player?.UID??d.player?.["Player ID"];
@@ -425,7 +431,7 @@ export function OrderDetail({
         <div className="stitch-detail-meta"><strong>#{shortId(id)}</strong><Status value={o.status}/><time dateTime={o.created_at}>{dateTime(o.created_at)}</time></div>
         <div className="stitch-detail-amount"><span>ยอดรวมที่ต้องชำระ</span><strong>{dollars(d.price_usd)} <small>USD</small></strong></div>
       </>}
-      {error?<ReadNotice error={error} cached/>:<ErrorBox message={slipOpen?'':actionError}/>}
+      {error?(desktop?<ReadNotice error={error} cached/>:<OrderDetailReadNotice error={error} cached retrying={loading}/>):<ErrorBox message={slipOpen?'':actionError}/>}
       {desktop&&<section className="order-inspector-action"><h2>การดำเนินการ</h2>{orderActions}</section>}
       {d.mock && (
         <div className="notice">
