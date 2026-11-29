@@ -1,0 +1,55 @@
+import {expect, test} from '@playwright/test';
+
+test('order contact opens the owning customer and profile order returns to that customer', async ({page}) => {
+  test.skip(process.env.SQUID_EXPO_FLOW_PREVIEW !== '1', 'Requires the combined local preview build');
+  await page.goto('/preview?ui=expo-flow');
+  await page.getByRole('button',{name:'เปิดคิวตรวจสลิป',exact:true}).click();
+  await page.locator('.order-card[data-order-id="SQ-98417"] .order-card-summary').click();
+  const response = await page.request.get('/admin/v1/orders/SQ-98417');
+  expect(response.ok()).toBe(true);
+  const {customer_id:customerId} = await response.json();
+  expect(customerId).toBeTruthy();
+  const contact = page.getByRole('button',{name:'เปิดห้องแชทลูกค้า'});
+  await expect(contact).toBeInViewport();
+  await expect(contact).toHaveText('ติดต่อผู้เล่น');
+  await expect(page.locator('.stitch-detail-meta')).toContainText('รหัสคำสั่งซื้อ');
+  await page.setViewportSize({width:390,height:1883});
+  await page.screenshot({path:'artifacts/expo-a01/b02-order-head-390.png',animations:'disabled'});
+  await page.setViewportSize({width:390,height:924});
+  await contact.click();
+  await expect(page).toHaveURL(url => url.hash === '#/chats/'+customerId);
+  await expect(page.getByRole('navigation',{name:'เมนูหลัก'})).toBeHidden();
+  await page.setViewportSize({width:390,height:884});
+  await expect(page.getByLabel('ข้อความแชท')).toBeVisible();
+  await page.screenshot({path:'artifacts/expo-a01/c02-from-order-390.png',animations:'disabled'});
+
+  await page.getByRole('button',{name:'รายละเอียดลูกค้า'}).click();
+  await expect(page).toHaveURL(url => url.hash === '#/customers/'+customerId);
+  await expect(page.getByRole('link',{name:'กลับไปจัดการร้าน'})).toBeInViewport();
+  await expect(page.getByRole('navigation',{name:'เมนูหลัก'})).toBeHidden();
+  await page.setViewportSize({width:390,height:1031});
+  await expect(page.locator('.profile-head h1')).toBeVisible();
+  await page.screenshot({path:'artifacts/expo-a01/c03-from-chat-390.png',animations:'disabled'});
+
+  await page.getByRole('button',{name:'ดูทุกออเดอร์ของลูกค้านี้'}).click();
+  await page.locator('.order-row').filter({hasText:'SQ-98417'}).click();
+  await expect(page).toHaveURL(/#\/orders\/SQ-98417\?/);
+  await page.getByRole('button',{name:'ย้อนกลับ',exact:true}).click();
+  await expect(page).toHaveURL(url => url.hash === '#/customers/'+customerId);
+  await page.getByRole('button',{name:'เปิดห้องแชท',exact:true}).click();
+  await expect(page).toHaveURL(url => url.hash === '#/chats/'+customerId);
+  await page.getByRole('button',{name:'ย้อนกลับไปแชท'}).click();
+  await expect(page.getByRole('heading',{name:'ห้องสนทนาล่าสุด',exact:true})).toBeVisible();
+  await expect(page.locator('.stitch-chat-list-topbar .app-monogram')).toHaveText('SQ');
+  const chatTab=page.getByRole('navigation',{name:'เมนูหลัก'}).getByRole('button',{name:'แชท',exact:true});
+  await expect(chatTab).toHaveAttribute('aria-current','page');
+  await expect(chatTab).toHaveCSS('color','rgb(37, 99, 235)');
+  await expect(chatTab.locator('[data-symbol="chat"]')).toHaveCSS('font-size','24px');
+  await expect(page.locator('.app-shell > .sidebar')).toHaveCSS('height','56px');
+  await page.setViewportSize({width:390,height:1149});
+  await expect(page.locator('.chat-card').first()).toBeVisible();
+  const identity = page.getByRole('link',{name:'รายละเอียดลูกค้า demo_somchai'});
+  await expect(identity).toContainText('Somchai K.');
+  await expect(identity).toContainText('@demo_somchai');
+  await page.screenshot({path:'artifacts/expo-a01/c01-return-from-chat-390.png',animations:'disabled'});
+});

@@ -19,8 +19,9 @@ Use the [UI flow handoff registry](ui-flow-handoff.md) for stable screen and sta
 | Chats Mobile | 62738ab1d11d4ed389259548d612189d | `/chats`, `chat-list.tsx`, `chat-card.tsx` | `/customers`, `/navigation` | implemented; unread means unread, not assigned/closed case; closed-case counts later |
 | Conversation Mobile | b198eda757044b8abce15ef97b5d4a9e | `/chats/:id`, `chats.tsx` | `/chat`, `/read`, customer-scoped issue `/orders` | needs visual alignment of public/internal composer choice; draft/send/retry/room isolation already implemented |
 | Conversation Web | 9753ce991f9d4511b53cf91c4e4aa895 | fullscreen room + existing profile route | same | supported room layout; team/LINE/AI/VIP are later, not active first-release controls |
-| Store Mobile | d7fa95f30ae54fb785c5df37da66b0b5 | `/store`, `store-hub.tsx` | `/sources`, `/fx` | implemented grouped menus and real saved-data summary; latency and auto fulfillment labels omitted |
-| FX Mobile | c8f86d84730746f0af0c4b337318158b | `/store/fx`, `store.tsx` | `/fx`, `/fx/history`, `/fx/preview` | needs visual alignment: local USD→LAK example calculator; real saved rate/manual override, error/disabled/retry/history already present |
+| E01 Store Mobile | a9ced3410a704fafb2b7ce477cea473a | `/store`, `store-hub.tsx` | `/sources`, `/fx` | grouped menus and real saved-data summary; visual acceptance is partial because the reference includes unsupported latency and automation data |
+| E04 FX Mobile | 7ebcfbe2add64b5dae320132d7c771e9 | `/store/fx`, `store.tsx` | `/fx`, `/fx/history`, `/fx/preview` | saved rate, draft converter with USD presets, retry and scoped history; the manual reason and direct LFX fetch in Stitch lack API support |
+| E05 Suppliers Web | 08649eb585da436aac7b38d387a2fbb8 | `/store/sources`, `sources.tsx` | `/sources` | searchable directory and detail panel with existing sync controls; supplier telemetry, wallet balances, and routing automation lack API support |
 
 ## Related first-release routes without a distinct canonical screenshot in this selected set
 
@@ -29,7 +30,7 @@ These routes reuse the approved shared style tokens. Do not claim pixel-identica
 | Route | Component | API and acceptance owner |
 | --- | --- | --- |
 | `/customers/:id` | `Customer` | customer profile and per-customer `/orders`; Task 3 loading/error/empty/retry/isolation |
-| `/store/sources` | `Sources` | source toggles + sync jobs; Task 3 stale/error/retry; 15:00–16:00 guard remains server enforced |
+| `/store/sources` (Mobile) | `Sources` | source toggles + sync jobs; Task 3 stale/error/retry; 15:00–16:00 guard remains server enforced |
 | `/store/games` | `Games` | game/zone toggles; Task 3 confirmed zones only |
 | `/store/products` and `/:id` | `Products`, `ProductEditor` | products/catalog/preview; Task 3 unavailable offer, mismatch, conflict and drafts |
 | `/store/pricing`, `/store/settings` | `ShopSettings` | `/settings`; Task 3 hide unsafe defaults on failed load, preserve drafts, disable failed/stale writes |

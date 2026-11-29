@@ -1,7 +1,7 @@
 import {StitchIcon} from '../components/stitch-icon';
 import {ReadNotice} from '../components/read-notice';
 import {ArrowLeftRight,ClipboardList,Database,History,MessageSquare,Package,Settings2,Store} from 'lucide-react';
-import {useRef,useState} from 'react';import {api,useResource,key,navigate,refreshAll,dateTime,shortId,type Row} from '../api';import {PageHeader,Panel,Field,Toggle,ErrorBox,Empty,Loading} from '../components';
+import {useRef,useState} from 'react';import {api,useResource,key,navigate,refreshAll,refreshAndWait,confirmAction,dateTime,shortId,type Row} from '../api';import {PageHeader,Panel,Field,Toggle,ErrorBox,Empty,Loading} from '../components';
 type Versioned<T>={value:T;revision:number};
 type BankAccount={bank:string;name:string;number:string};
 type PaymentSettings={instructions:string;accounts:BankAccount[]};
@@ -47,12 +47,18 @@ export function ShopSettings({pricing=false}:{pricing?:boolean}){
   setBusy(true);
   setFailure('');
   setSaved(false);
-  const input={value,expected_revision:expectedRevision};
-  const signature=JSON.stringify(input);
-  const previous=requests.current[id];
-  const request=previous?.signature===signature?previous:{signature,key:key()};
-  requests.current[id]=request;
   try{
+   let revision=expectedRevision;
+   if(id==='pricing'&&data.pricing.revision>revision){
+    const latestPercent=data.pricing.value.default_markup_bps/100;
+    if(!await confirmAction(`กำไรเริ่มต้นล่าสุดคือ ${latestPercent}%\nต้องการบันทึกค่าร่าง ${markup.value}% แทนค่าล่าสุดหรือไม่?`))return;
+    revision=data.pricing.revision;
+   }
+   const input={value,expected_revision:revision};
+   const signature=JSON.stringify(input);
+   const previous=requests.current[id];
+   const request=previous?.signature===signature?previous:{signature,key:key()};
+   requests.current[id]=request;
    const result=await api<{revision:number}>('/settings/'+id,'PATCH',{...input,idempotency_key:request.key});
    accept(result.revision);
    delete requests.current[id];
@@ -174,4 +180,44 @@ export function Audit({search}:Readonly<{search?:string}>){
   </div>
  </div>;
 }
-export function Backups(){const {data,error,loading}=useResource('/backups'),[failure,setFailure]=useState(''),[busy,setBusy]=useState(false);async function create(){if(!data||loading||error||busy)return;setFailure('');setBusy(true);try{await api('/backups','POST',{idempotency_key:key()});refreshAll();}catch(e:any){setFailure(e.message);}finally{setBusy(false);}}return <div className="store-detail backup-settings"><PageHeader back="/store" title="สำรองข้อมูล" subtitle="สำเนาฐานข้อมูลและสลิปที่เข้ารหัส เก็บบนเซิร์ฟเวอร์"/><ReadNotice error={error} cached={!!data}/><ErrorBox message={failure}/><Panel><p className="muted">เจ้าของร้านสร้างสำเนาได้ การกู้คืนทำผ่านเครื่องมือเซิร์ฟเวอร์เพื่อป้องกันการเขียนทับข้อมูลที่กำลังใช้งาน</p><button className="primary" disabled={busy||loading||!!error||!data?.configured} onClick={create}>สร้างสำเนาสำรอง</button>{data&&!data.configured&&<div className="notice">ต้องตั้ง ADMIN_BACKUP_KEY บนเซิร์ฟเวอร์ก่อนสร้างสำเนา</div>}</Panel><Panel title="สำเนาล่าสุด">{loading&&!data?<Loading/>:data?data.data.length?data.data.map((b:Row)=><div className="history-line" key={b.id}><span><strong>{b.status==='completed'?'สำรองสำเร็จ':b.status==='failed'?'ไม่สำเร็จ':'กำลังสำรอง'}</strong><small>{dateTime(b.created_at)}</small></span><small>{b.manifest?.receipt_count??'—'} สลิป</small></div>):<Empty title="ยังไม่มีสำเนาสำรอง"/>:null}</Panel></div>;}
+const backupStatuses:Readonly<Record<string,string>>={
+ queued:'รอสำรอง',running:'กำลังสำรอง',completed:'สำรองสำเร็จ',failed:'ไม่สำเร็จ',expired:'หมดอายุ',
+};
+
+export function Backups(){
+ const {data,error,loading}=useResource<{configured:boolean;data:Row[]}>('/backups');
+ const [failure,setFailure]=useState(''),[busy,setBusy]=useState(false);
+ const creating=useRef(false);
+ const retryKey=useRef<string|undefined>(undefined);
+ const disabled=busy||loading||!!error||!data?.configured;
+
+ async function create(){
+  if(disabled||creating.current)return;
+  creating.current=true;
+  setFailure('');
+  setBusy(true);
+  try{
+   retryKey.current??=key();
+   await api('/backups','POST',{idempotency_key:retryKey.current});
+   retryKey.current=undefined;
+   await refreshAndWait();
+  }catch(e){setFailure((e as Error).message);}
+  finally{creating.current=false;setBusy(false);}
+ }
+
+ return <div className="store-detail backup-settings">
+  <PageHeader back="/store" title="สำรองข้อมูล" subtitle="สำเนาฐานข้อมูลและสลิปที่เข้ารหัส เก็บบนเซิร์ฟเวอร์"/>
+  <ReadNotice error={error} cached={!!data}/><ErrorBox message={failure}/>
+  <Panel>
+   <p className="muted">เจ้าของร้านสร้างสำเนาได้ การกู้คืนทำผ่านเครื่องมือเซิร์ฟเวอร์เพื่อป้องกันการเขียนทับข้อมูลที่กำลังใช้งาน</p>
+   <button className="primary" disabled={disabled} onClick={create}>สร้างสำเนาสำรอง</button>
+   {data&&!data.configured&&<div className="notice">ต้องตั้ง ADMIN_BACKUP_KEY บนเซิร์ฟเวอร์ก่อนสร้างสำเนา</div>}
+  </Panel>
+  <Panel title="สำเนาล่าสุด">
+   {loading&&!data?<Loading/>:data&&(data.data.length?data.data.map(backup=><div className="history-line" key={backup.id}>
+    <span><strong>{Object.hasOwn(backupStatuses,backup.status)?backupStatuses[backup.status]:'ไม่ทราบสถานะ'}</strong><small>{dateTime(backup.created_at)}</small></span>
+    <small>{backup.manifest?.receipt_count??'—'} สลิป</small>
+   </div>):<Empty title="ยังไม่มีสำเนาสำรอง"/>)}
+  </Panel>
+ </div>;
+}

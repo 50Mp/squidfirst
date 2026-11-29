@@ -1,6 +1,10 @@
 import {MessageSquareText} from 'lucide-react';
+import {StitchIcon} from './stitch-icon';
 
-export function MobileTabIcon({route}:Readonly<{route:'/'|'/orders'|'/chats'|'/store'}>){
+const overviewIcons={'/':'dashboard','/orders':'receipt_long','/chats':'chat','/store':'storefront'} as const;
+
+export function MobileTabIcon({route,overviewStyle=false}:Readonly<{route:keyof typeof overviewIcons;overviewStyle?:boolean}>){
+ if(overviewStyle)return <StitchIcon name={overviewIcons[route]} size={24} className="overview-tab-symbol"/>;
  if(route==='/chats')return <MessageSquareText size={20} aria-hidden="true"/>;
  return <svg viewBox="0 0 24 24" width={20} height={20} fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true">
   {route==='/'?<><rect x={3} y={3} width={7} height={9} rx={1}/><rect x={14} y={3} width={7} height={5} rx={1}/>

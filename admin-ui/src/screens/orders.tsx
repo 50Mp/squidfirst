@@ -10,7 +10,7 @@ import { createPortal } from "react-dom";
 import { restoreOrderList } from "../order-navigation";
 import { OrderActions } from "../components/order-actions";
 import {SlipIssueSheet,slipIssueLabel,type SlipIssueDraft} from '../components/slip-issue-sheet';
-import {Search,AlertCircle,Check,CircleX,Clock3,LoaderCircle,RefreshCw,SquareCheck,UserCheck,Zap,SlidersHorizontal,ExternalLink,CheckCircle2,ReceiptText,X,CalendarDays} from 'lucide-react';
+import {Search,AlertCircle,Check,CircleX,Clock3,LoaderCircle,RefreshCw,SquareCheck,UserCheck,Zap,SlidersHorizontal,ExternalLink,CheckCircle2,ReceiptText,X,CalendarDays,MessageSquare} from 'lucide-react';
 import {
   ApiError,
   api,
@@ -416,6 +416,22 @@ export function OrderDetail({
   const latestCustomerMessage=o.latest_customer_message;
   const grossProfit=o.cost_usd!=null&&d.price_usd!=null?Number(d.price_usd)-Number(o.cost_usd):NaN;
   const slipState=<span className="stitch-payment-state" data-verified={o.payment_verified}>{o.payment_verified?<CheckCircle2 size={15}/>:<ReceiptText size={15}/>} {o.payment_verified?'ยืนยันรับเงินแล้ว':'ยังไม่ยืนยัน'}</span>;
+  const paymentSection = (
+    <div>
+      <div className="order-inspector-section-head"><h2 className="stitch-detail-section-title">การตรวจสอบหลักฐานชำระเงิน</h2>{slipState}</div>
+      {o.slip_issue&&<div className="notice slip-issue-summary"><strong>{slipIssueLabel(o.slip_issue.reason)}</strong><p>{o.slip_issue.customer_message}</p></div>}
+      <Panel>
+        {o.receipts.length ? (
+          o.receipts.map((r: Row) => <Receipt key={r.id} receipt={r} />)
+        ) : (
+          <Empty
+            title="ยังไม่มีสลิป"
+            text="รอลูกค้าแนบหลักฐานการชำระเงิน"
+          />
+        )}
+      </Panel>
+    </div>
+  );
   const orderActions=<OrderActions status={o.status} allowed={o.allowed_actions} busy={busy||loading||!!error} onAction={action=>{
     if(action==='issue'&&o.status==='payment_review'&&!o.payment_verified){setActionError('');setSlipOpen(true);}
     else void act(action);
@@ -428,7 +444,11 @@ export function OrderDetail({
         <time dateTime={o.created_at}>สร้างเมื่อ {dateTime(o.created_at)}</time>
       </header>:<>
         <PageHeader back={back} backIcon="chevron_left" title="รายละเอียดออเดอร์"/>
-        <div className="stitch-detail-meta"><strong>#{shortId(id)}</strong><Status value={o.status}/><time dateTime={o.created_at}>{dateTime(o.created_at)}</time></div>
+        <div className="stitch-detail-meta">
+          <div className="stitch-detail-reference"><span>รหัสคำสั่งซื้อ</span><strong>#{shortId(id)}</strong></div>
+          <Status value={o.status}/>
+          <time dateTime={o.created_at}><CalendarDays size={16} aria-hidden="true"/>{dateTime(o.created_at)}</time>
+        </div>
         <div className="stitch-detail-amount"><span>ยอดรวมที่ต้องชำระ</span><strong>{dollars(d.price_usd)} <small>USD</small></strong></div>
       </>}
       {error?(desktop?<ReadNotice error={error} cached/>:<OrderDetailReadNotice error={error} cached retrying={loading}/>):<ErrorBox message={slipOpen?'':actionError}/>}
@@ -440,7 +460,10 @@ export function OrderDetail({
       )}
       <div className="detail-grid">
         <div>
-          <h2 className="stitch-detail-section-title">ข้อมูลสำหรับเติมเกม</h2>
+          <div className="stitch-detail-customer-heading">
+            <h2 className="stitch-detail-section-title">{desktop?'ข้อมูลสำหรับเติมเกม':'ข้อมูลลูกค้า & บัญชีเกม'}</h2>
+            {!desktop&&o.customer_id&&<button type="button" className="stitch-detail-contact" aria-label="เปิดห้องแชทลูกค้า" onClick={()=>navigate('/chats/'+encodeURIComponent(o.customer_id))}><MessageSquare size={16} aria-hidden="true"/>ติดต่อผู้เล่น</button>}
+          </div>
           <Panel>
             <div className="detail-game">
               <GameMark gameId={d.game_id} />
@@ -479,20 +502,7 @@ export function OrderDetail({
             {copiedUid&&<p className="copy-feedback" role="status">{copiedUid}</p>}
           </Panel>
         </div>
-        <div>
-          <div className="order-inspector-section-head"><h2 className="stitch-detail-section-title">การตรวจสอบหลักฐานชำระเงิน</h2>{slipState}</div>
-          {o.slip_issue&&<div className="notice slip-issue-summary"><strong>{slipIssueLabel(o.slip_issue.reason)}</strong><p>{o.slip_issue.customer_message}</p></div>}
-          <Panel>
-            {o.receipts.length ? (
-              o.receipts.map((r: Row) => <Receipt key={r.id} receipt={r} />)
-            ) : (
-              <Empty
-                title="ยังไม่มีสลิป"
-                text="รอลูกค้าแนบหลักฐานการชำระเงิน"
-              />
-            )}
-          </Panel>
-        </div>
+        {desktop&&paymentSection}
         <div>
           <h2 className="stitch-detail-section-title">ต้นทุนและผลกำไร</h2>
           <Panel>
@@ -519,6 +529,7 @@ export function OrderDetail({
             </details>
           </Panel>
         </div>
+        {!desktop&&paymentSection}
         {o.customer_id&&<div>
           <h2 className="stitch-detail-section-title">ข้อความล่าสุดจากลูกค้า</h2>
           <Panel>
@@ -526,7 +537,7 @@ export function OrderDetail({
               <span className="avatar" aria-hidden="true">{o.customer?.username?.slice(0,2).toUpperCase()??'—'}</span>
               <div><p>{latestCustomerMessage.text}</p><time dateTime={latestCustomerMessage.created_at}>{dateTime(latestCustomerMessage.created_at)}</time></div>
             </div>:<p className="muted small">ยังไม่มีข้อความล่าสุดจากลูกค้า</p>}
-            <button className="secondary wide stitch-detail-reply" aria-label="เปิดห้องแชทลูกค้า" onClick={()=>navigate('/chats/'+encodeURIComponent(o.customer_id))}><StitchIcon name="forum" size={17}/>ตอบกลับในห้องแชท</button>
+            {desktop&&<button className="secondary wide stitch-detail-reply" aria-label="เปิดห้องแชทลูกค้า" onClick={()=>navigate('/chats/'+encodeURIComponent(o.customer_id))}><StitchIcon name="forum" size={17}/>ตอบกลับในห้องแชท</button>}
           </Panel>
         </div>}
         <div>

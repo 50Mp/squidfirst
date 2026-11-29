@@ -62,10 +62,10 @@ export function OrderCard({order,selected=false,checked,busy,onSelect,onAction}:
      {allowed.includes('issue')&&<button className="stitch-issue-button" disabled={busy} onClick={()=>onAction(order,'issue')}>แจ้งปัญหา</button>}
      <button className="stitch-complete-button" disabled={busy} onClick={()=>onAction(order,'complete')}><Check size={15}/>ยืนยันเติมสำเร็จ</button>
     </>:closed?<>
-     <button className="secondary" onClick={()=>navigate(detail+'?section=history')}><Clock3 size={15}/>{status==='refunded'?'ประวัติคำสั่ง':'ดูประวัติ'}</button>
-     {status==='refunded'&&<button className="secondary" disabled title="รายการนี้ไม่มีใบสำคัญคืนเงินในระบบ"><FileText size={15}/>ดูใบสำคัญคืนเงิน</button>}
+     <button className="secondary stitch-order-history" onClick={()=>navigate(detail+'?section=history')}>{status!=='completed'&&<Clock3 size={15}/>}<span>{status==='refunded'?'ประวัติคำสั่ง':'ดูประวัติ'}</span>{status==='completed'&&<ChevronRight size={14}/>}</button>
+     {status==='refunded'&&<button className="secondary stitch-refund-document" disabled title="รายการนี้ไม่มีใบสำคัญคืนเงินในระบบ"><FileText size={15}/>ดูใบสำคัญคืนเงิน</button>}
     </>:status==='issue'?<>
-     <button className="secondary" disabled={!order.customer_id} onClick={()=>navigate('/chats/'+order.customer_id)}><MessageSquare size={15}/>ติดต่อลูกค้า</button>
+     <button className="secondary stitch-contact-customer" disabled={!order.customer_id} onClick={()=>navigate('/chats/'+order.customer_id)}><MessageSquare size={15}/>ติดต่อลูกค้า</button>
      <button className="stitch-edit-uid" disabled title="ระบบยังไม่รองรับการแก้ UID บนออเดอร์ที่สร้างแล้ว"><Pencil size={14}/>แก้ไข UID</button>
     </>:<>
      <button className="secondary" onClick={open}>{status==='payment_review'?'ตรวจสลิป':'ดูรายละเอียด'}<ChevronRight size={15}/></button>

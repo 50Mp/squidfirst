@@ -23,6 +23,13 @@ test('mobile conversation navbar shows the customer profile from the API',async(
  await expect(header.getByText('บัญชี player1',{exact:true})).toBeVisible();
  await expect(header.locator('.conversation-avatar img')).toBeVisible();
  await expect(header.getByLabel('บัญชียืนยันแล้ว')).toBeVisible();
+ await page.setViewportSize({width:390,height:884});
+ const compose=page.getByLabel('ข้อความแชท');
+ await compose.fill('รับเรื่องแล้วครับ กำลังตรวจสอบให้ครับ');
+ await expect(page.getByRole('button',{name:'ส่งข้อความ',exact:true})).toBeEnabled();
+ await page.evaluate(()=>document.fonts.ready.then(()=>undefined));
+ await page.screenshot({path:'artifacts/chat-c02-composer-390.png'});
+ await compose.clear();
  await header.getByRole('button',{name:'รายละเอียดลูกค้า'}).click();
  const identity=page.locator('.profile-head');
  await expect(identity.getByRole('heading',{name:'Somchai K.',exact:true})).toBeVisible();
@@ -221,19 +228,25 @@ test('mobile orders open fulfillment cards directly without a view switch',async
  await expect(page.locator('.order-card').first()).toBeVisible();
  await expect(page.getByRole('group',{name:'มุมมองออเดอร์'})).toHaveCount(0);
  await expect(page.getByRole('region',{name:'สรุปออเดอร์'})).toHaveCount(0);
+ await page.setViewportSize({width:390,height:1928});
+ const dock=page.locator('.stitch-batch');
+ await expect(dock).toBeInViewport();
+ await expect.poll(()=>dock.evaluate(el=>innerHeight-el.getBoundingClientRect().bottom)).toBeLessThan(90);
+ await page.evaluate(()=>document.fonts.ready.then(()=>undefined));
+ await page.screenshot({path:'artifacts/stitch-order-list-mobile.png'});
 });
 test('mobile order detail follows the Stitch section order and shows only the current customer message',async({page})=>{
  await page.setViewportSize({width:390,height:844});await open(page);
  await page.goto('/admin-app/#/orders/browser-order-1');
  await expect(page.locator('.stitch-detail-section-title')).toHaveText([
-  'ข้อมูลสำหรับเติมเกม','การตรวจสอบหลักฐานชำระเงิน','ต้นทุนและผลกำไร','ข้อความล่าสุดจากลูกค้า','สถานะการดำเนินงาน',
+  'ข้อมูลลูกค้า & บัญชีเกม','ต้นทุนและผลกำไร','การตรวจสอบหลักฐานชำระเงิน','ข้อความล่าสุดจากลูกค้า','สถานะการดำเนินงาน',
  ]);
  await expect(page.locator('.stitch-detail-chat-preview')).toContainText('ข้อความจาก Player 1');
  await expect(page.locator('.stitch-detail-chat-preview')).not.toContainText('ข้อความจาก Player 2');
  await expect(page.getByRole('navigation',{name:'เมนูหลัก'})).toBeHidden();
  await expect(page.getByRole('button',{name:'ย้อนกลับ',exact:true})).toBeInViewport();
  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
- await page.setViewportSize({width:390,height:await page.evaluate(()=>document.documentElement.scrollHeight)});
+ await page.setViewportSize({width:390,height:1883});
  await page.screenshot({path:'artifacts/stitch-order-detail-mobile.png',fullPage:true});
 });
 test('FX local example follows the selected draft rate without saving it',async({page})=>{
@@ -245,8 +258,25 @@ test('FX local example follows the selected draft rate without saving it',async(
  await page.goto('/admin-app/#/store/fx');await page.getByRole('radio',{name:'กำหนดเอง',exact:false}).check();await page.getByLabel('เรท LAK ต่อ USD').fill('22675.43');
  await expect(page.getByRole('status',{name:'ผลคำนวณตัวอย่าง'})).toContainText('226,754.30 LAK');await page.getByLabel('จำนวน USD',{exact:true}).fill('20');
  await expect(page.getByRole('status',{name:'ผลคำนวณตัวอย่าง'})).toContainText('453,508.60 LAK');
+ const fifty=page.getByRole('button',{name:'$50',exact:true});
+ await fifty.click();
+ await expect(fifty).toHaveAttribute('aria-pressed','true');
+ await expect(page.getByLabel('จำนวน USD',{exact:true})).toHaveValue('50');
+ await expect(page.getByRole('status',{name:'ผลคำนวณตัวอย่าง'})).toContainText('1,133,771.50 LAK');
+ const comparison=page.getByRole('region',{name:'ส่วนต่างจากเรท LFX'});
+ await expect(comparison).toContainText('22,688.45');
+ await expect(comparison).toContainText('-13.02 LAK/USD');
+ await expect(comparison).toContainText('-0.06%');
+ await page.getByLabel('เรท LAK ต่อ USD').fill('23000');
+ await expect(comparison).toContainText('+311.55 LAK/USD');
+ await expect(comparison).toContainText('+1.37%');
  expect(await savedFx()).toEqual(before);
  await page.screenshot({path:'artifacts/fx-example-mobile.png',fullPage:true});
+ await page.getByRole('button',{name:'ยกเลิก',exact:true}).click({timeout:3000});
+ const savedMode=page.getByRole('radio',{name:before.mode==='manual'?/กำหนดเอง/:/LFX อัตโนมัติ/});
+ await expect(savedMode).toBeChecked();
+ await expect(page.getByRole('button',{name:'บันทึกการตั้งค่า',exact:true})).toBeDisabled();
+ expect(await savedFx()).toEqual(before);
 });
 test('public and internal chat choices are visible and preserve the current draft',async({page})=>{
  await page.setViewportSize({width:360,height:450});await open(page);const c=(await (await page.request.get('/admin/v1/customers')).json()).data[0];await page.goto('/admin-app/#/chats/'+c.id);
@@ -337,7 +367,7 @@ test('saved FX mode changes appear in scoped activity history with a return to F
  await page.getByRole('radio',{name:/กำหนดเอง/}).check();
  const rate=page.getByLabel('เรท LAK ต่อ USD');
  await rate.fill('23987');
- const save=page.getByRole('button',{name:'บันทึกอัตราแลกเปลี่ยน'});
+ const save=page.getByRole('button',{name:'บันทึกการตั้งค่า',exact:true});
  await save.click();
  await expect(page.locator('.rate-display strong')).toContainText('23,987');
  await automatic.check();
@@ -358,6 +388,38 @@ test('saved FX mode changes appear in scoped activity history with a return to F
 });
 test('switching to unsaved LFX mode never previews the persisted manual rate',async({page})=>{
  await open(page);await page.route('**/admin/v1/fx',r=>r.fulfill({json:{mode:'manual',revision:1,rate:{lak_per_usd:'99999'}}}));await page.goto('/admin-app/#/store/fx');await page.getByRole('radio',{name:'LFX อัตโนมัติ',exact:false}).check();await expect(page.getByRole('status',{name:'ผลคำนวณตัวอย่าง'})).not.toContainText('999,990');
+});
+
+test('E04 keeps the newest sale price preview when an older calculation arrives late',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await open(page);
+ let releaseOlder!:()=>void;
+ const olderGate=new Promise<void>(resolve=>{releaseOlder=resolve;});
+ await page.route('**/admin/v1/fx/preview',async route=>{
+  const older=route.request().postDataJSON().rate==='23000';
+  if(older)await olderGate;
+  await route.fulfill({json:{data:[{
+   id:'example-package',name:'แพ็กเกจตัวอย่าง',before:{details:{price_usd:'1.00'}},after:{details:{price_usd:older?'1.23':'1.24'}},
+  }]}});
+ });
+ await page.goto('/admin-app/#/store/fx');
+ await page.getByRole('radio',{name:/กำหนดเอง/}).check();
+ const draft=page.getByLabel('เรท LAK ต่อ USD');
+ const preview=page.getByRole('button',{name:'ดูผลต่อราคาขาย',exact:true});
+ const olderRequest=page.waitForRequest(request=>request.url().endsWith('/fx/preview')&&request.postDataJSON().rate==='23000');
+ await draft.fill('23000');
+ await preview.click();
+ await olderRequest;
+ await draft.fill('24000');
+ await preview.click();
+ await expect(page.getByText('$1.00 → $1.24',{exact:true})).toBeVisible();
+
+ const olderResponse=page.waitForResponse(response=>response.url().endsWith('/fx/preview')&&response.request().postDataJSON().rate==='23000');
+ releaseOlder();
+ await (await olderResponse).finished();
+ await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+ await expect(page.getByText('$1.00 → $1.24',{exact:true})).toBeVisible();
+ await expect(page.getByText('$1.00 → $1.23',{exact:true})).toHaveCount(0);
 });
 test('pending send prevents typing a draft that its response would clear',async({page})=>{
  await open(page);const c=(await (await page.request.get('/admin/v1/customers')).json()).data[0];await page.goto('/admin-app/#/chats/'+c.id);await expect(page.getByLabel('ข้อความแชท')).toBeVisible();

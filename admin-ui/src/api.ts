@@ -36,4 +36,8 @@ export const gameName=(id:string)=>({'free-fire':'Free Fire','mobile-legends-ban
 export const shortId=(id:string)=>/^SQ-\d+$/.test(id)?id:id?.replaceAll('-','').slice(-10)??'—';
 export const dollars=(v:unknown)=>v===null||v===undefined?'—':'$'+String(v);
 export function dateTime(v:unknown){if(!v)return'ยังไม่มีข้อมูล';const d=new Date(String(v));return isNaN(d.getTime())?'—':d.toLocaleString('th-TH',{timeZone:'Asia/Bangkok',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});}
-export async function confirmAction(text:string):Promise<boolean>{const tg=(window as any).Telegram?.WebApp;if(tg?.showConfirm)return new Promise(resolve=>tg.showConfirm(text,resolve));return window.confirm(text);}
+export async function confirmAction(text:string):Promise<boolean>{
+ const tg=(window as any).Telegram?.WebApp;
+ if(tg?.showConfirm&&(!tg.isVersionAtLeast||tg.isVersionAtLeast('6.2')))return new Promise(resolve=>tg.showConfirm(text,resolve));
+ return window.confirm(text);
+}

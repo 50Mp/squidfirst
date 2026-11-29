@@ -1,58 +1,108 @@
 import {StitchIcon} from '../components/stitch-icon';
 import {FxExample} from '../components/fx-example';
 import {ReadNotice} from '../components/read-notice';
-import {useEffect,useRef,useState} from 'react';
+import {useCallback,useEffect,useRef,useState} from 'react';
 import {api,useResource,dateTime,key,refreshAll,refreshAndWait,confirmAction,dollars,type Row} from '../api';import {PageHeader,Panel,ErrorBox,Empty,Loading,Field} from '../components';
 export {Store} from './store-hub';
 export {Sources} from './sources';
+
+interface FxHistoryEntry {
+ readonly id:string;
+ readonly origin:'lfx'|'manual';
+ readonly lak_per_usd:string;
+ readonly at:string;
+}
+
 export function ExchangeRate(){
- const {data,error,loading}=useResource('/fx'),history=useResource<{data:Row[]}>('/fx/history'),[mode,setMode]=useState('lfx'),[rate,setRate]=useState(''),[dirty,setDirty]=useState(false),[busy,setBusy]=useState(false),[failure,setFailure]=useState(''),[preview,setPreview]=useState<any>(null),[saved,setSaved]=useState(false),baseRevision=useRef<number>(0);
+ const {data,error,loading}=useResource('/fx'),history=useResource<{data:FxHistoryEntry[]}>('/fx/history'),[mode,setMode]=useState('lfx'),[rate,setRate]=useState(''),[dirty,setDirty]=useState(false),[busy,setBusy]=useState(false),[failure,setFailure]=useState(''),[preview,setPreview]=useState<{data:Row[]}|null>(null),[saved,setSaved]=useState(false),baseRevision=useRef<number>(0);
  const saving=useRef(false);
  const request=useRef<{signature:string;key:string}|undefined>(undefined);
- useEffect(()=>{if(data&&!dirty){baseRevision.current=data.revision;setMode(data.mode);setRate(data.rate?.lak_per_usd??'');}},[data,dirty]);
+ const previewVersion=useRef(0);
+ const clearPreview=useCallback(()=>{
+  previewVersion.current++;
+  setPreview(null);
+ },[]);
+ useEffect(()=>{
+  if(!data||dirty)return;
+  baseRevision.current=data.revision;
+  const savedRate=data.rate?.lak_per_usd??'';
+  if(data.mode!==mode||savedRate!==rate){
+   clearPreview();
+   setMode(data.mode);
+   setRate(savedRate);
+  }
+ },[clearPreview,data,dirty,mode,rate]);
  async function save(){
   if(!data||loading||error||saving.current)return;
   saving.current=true;
   setBusy(true);
   try{
-   if(!await confirmAction('บันทึกเรทสำหรับราคาและออเดอร์ใหม่?\nราคาและเรทของออเดอร์เดิมจะไม่เปลี่ยน'))return;
+   const revision=data.revision;
+   const latestRate=activeRate?`${activeMode} ${activeRateText} LAK/USD`:activeMode;
+   const draftRate=mode==='manual'?`กำหนดเอง ${rate} LAK/USD`:'LFX อัตโนมัติ';
+   const updated=revision!==baseRevision.current?`เรทปัจจุบัน ${latestRate}\nค่าร่าง ${draftRate}\n`:'';
+   if(!await confirmAction(updated+'บันทึกเรทสำหรับราคาและออเดอร์ใหม่?\nราคาและเรทของออเดอร์เดิมจะไม่เปลี่ยน'))return;
    setFailure('');
-   const input={mode,...mode==='manual'?{rate}:{},revision:baseRevision.current};
+   const input={mode,...mode==='manual'?{rate}:{},revision};
    const signature=JSON.stringify(input);
    if(request.current?.signature!==signature)request.current={signature,key:key()};
    await api('/fx','PATCH',{...input,idempotency_key:request.current.key});
    request.current=undefined;
+   clearPreview();
    await refreshAndWait();
    setDirty(false);
    setSaved(true);
-   setPreview(null);
   }catch(e:any){setFailure(e.message);}
   finally{saving.current=false;setBusy(false);}
  }
- async function showPreview(){if(!data||loading||error||busy)return;setFailure('');try{setPreview(await api('/fx/preview','POST',{rate}));}catch(e:any){setFailure(e.message);}}
+ function cancelDraft(){
+  setDirty(false);
+  setFailure('');
+  clearPreview();
+  setSaved(false);
+ }
+ async function showPreview(){
+  if(!data||loading||error||busy)return;
+  const version=++previewVersion.current;
+  setFailure('');
+  try{
+   const result=await api<{data:Row[]}>('/fx/preview','POST',{rate});
+   if(version===previewVersion.current)setPreview(result);
+  }catch(e){
+   if(version===previewVersion.current)setFailure((e as Error).message);
+  }
+ }
  const unavailable=!data||loading||!!error||busy;
  const activeMode=data?.mode==='manual'?'กำหนดเอง':'LFX อัตโนมัติ';
  const activeRate=data?.rate?.lak_per_usd;
+ const activeRateText=activeRate?Number(activeRate).toLocaleString('en-US',{maximumFractionDigits:6}):'—';
  const historyRows=history.data?.data.slice(0,12)??[];
+ const referenceRate=!history.error?history.data?.data.find(entry=>entry.origin==='lfx')?.lak_per_usd:undefined;
  return <div className="stitch-fx">
-  <PageHeader back="/store" backIcon="arrow_back_ios_new" title="อัตราแลกเปลี่ยน"/>
+  <PageHeader back="/store" backIcon="arrow_back_ios_new" title="อัตราแลกเปลี่ยน (FX Settings)"/>
   <div className="fx-toolbar">
-   <span><StitchIcon name="storefront" size={15}/>จัดการร้าน › กำหนดค่าเงิน</span>
-   <button className="secondary" onClick={refreshAll}><StitchIcon name="refresh" size={15}/>รีเฟรชหน้าจอ</button>
+   <span><StitchIcon name="storefront" size={16}/>จัดการร้าน › กำหนดค่าเงิน</span>
+   <button className="secondary" onClick={refreshAll}><StitchIcon name="refresh" size={17}/>รีเฟรชหน้าจอ</button>
   </div>
   <ReadNotice error={error} cached={!!data}/>
   <ErrorBox message={failure}/>
   {loading&&!data?<Loading/>:data&&<>
+   {data.mode==='manual'&&activeRate&&!error&&<aside className="fx-manual-active" aria-label="เรทกำหนดเองที่ใช้งาน">
+    <span className="fx-manual-icon"><StitchIcon name="tune" size={20}/></span>
+    <div><div className="fx-manual-heading"><strong>กำลังใช้งานเรทกำหนดเอง</strong><small>Manual Active</small></div>
+     <p>ออเดอร์และใบเสนอราคาใหม่ใช้เรทที่บันทึกไว้ 1 USD = {activeRateText} LAK</p>
+    </div>
+   </aside>}
    <Panel title="รูปแบบการใช้เรท" aside={<small className="fx-mode-badge">ใช้งานอยู่ · {activeMode}</small>}>
     <fieldset className="fx-settings-fields" disabled={unavailable}>
      <legend className="sr-only">ตั้งค่าอัตราแลกเปลี่ยน</legend>
      <div className="mode-options">
       <label className={mode==='lfx'?'selected':''}>
-       <input type="radio" name="fx-mode" value="lfx" checked={mode==='lfx'} onChange={()=>{setMode('lfx');setDirty(true);setSaved(false);setPreview(null);}}/>
+       <input type="radio" name="fx-mode" value="lfx" checked={mode==='lfx'} onChange={()=>{setMode('lfx');setDirty(true);setSaved(false);clearPreview();}}/>
        <span><strong>LFX อัตโนมัติ</strong><small>ใช้ USD ช่วง 15:00–16:00 ที่ดึงมาเก็บล่าสุด</small></span>
       </label>
       <label className={mode==='manual'?'selected':''}>
-       <input type="radio" name="fx-mode" value="manual" checked={mode==='manual'} onChange={()=>{setMode('manual');setDirty(true);setSaved(false);setPreview(null);}}/>
+       <input type="radio" name="fx-mode" value="manual" checked={mode==='manual'} onChange={()=>{setMode('manual');setDirty(true);setSaved(false);clearPreview();}}/>
        <span><strong>กำหนดเอง (Manual Override)</strong><small>ใช้เรทนี้จนกว่าจะสลับกลับ LFX</small></span>
       </label>
      </div>
@@ -61,7 +111,7 @@ export function ExchangeRate(){
    <Panel>
     <div className="fx-card-heading"><h2><StitchIcon name="currency_exchange" size={18}/>เรทแลกเปลี่ยนปัจจุบันในระบบ</h2><span>{activeMode}</span></div>
     <div className="rate-display">
-     <strong>1 USD = {activeRate?Number(activeRate).toLocaleString('en-US',{maximumFractionDigits:6}):'—'} LAK</strong>
+     <strong>1 USD = {activeRateText} LAK</strong>
      <p>กีบลาว (LAK) ต่อ ดอลลาร์สหรัฐ (USD)</p>
     </div>
     <dl className="fx-facts">
@@ -70,17 +120,17 @@ export function ExchangeRate(){
     </dl>
    </Panel>
    <Panel>
-    <div className="fx-card-heading"><h2><StitchIcon name="tune" size={18}/>ปรับแต่งเรท</h2></div>
+    <div className="fx-card-heading"><h2><StitchIcon name="tune" size={18}/>{mode==='manual'?'ปรับแต่งเรทด้วยตนเอง':'ปรับแต่งเรท'}</h2></div>
     <fieldset className="fx-settings-fields" disabled={unavailable}>
      <legend className="sr-only">ปรับแต่งและบันทึกเรท</legend>
      {mode==='manual'&&<Field label="1 USD เท่ากับกี่ LAK"><div className="input-suffix">
-      <input aria-label="เรท LAK ต่อ USD" inputMode="decimal" value={rate} onChange={e=>{setRate(e.target.value);setDirty(true);setSaved(false);setPreview(null);}}/><span>LAK</span>
+      <input aria-label="เรท LAK ต่อ USD" inputMode="decimal" value={rate} onChange={e=>{setRate(e.target.value);setDirty(true);setSaved(false);clearPreview();}}/><span>LAK</span>
      </div></Field>}
      {mode==='lfx'&&data.mode!=='lfx'&&<p className="notice">บันทึกโหมด LFX แล้วโหลดเรทล่าสุดก่อนคำนวณ</p>}
-     <FxExample rate={mode==='manual'?rate:data.mode==='lfx'?activeRate??'':''} disabled={unavailable}/>
-     <div className="button-row">
+     <FxExample rate={mode==='manual'?rate:data.mode==='lfx'?activeRate??'':''} referenceRate={mode==='manual'?referenceRate:undefined} disabled={unavailable}/>
+     <div className="button-row fx-editor-actions">
       {mode==='manual'&&<button className="secondary" onClick={showPreview}>ดูผลต่อราคาขาย</button>}
-      <button className="primary" disabled={unavailable||!dirty} onClick={save}>บันทึกอัตราแลกเปลี่ยน</button>
+      <button className="primary fx-inline-save" disabled={unavailable||!dirty} onClick={save}>บันทึกอัตราแลกเปลี่ยน</button>
      </div>
     </fieldset>
     {saved&&<p className="success-line"><StitchIcon name="check_circle" size={16}/>บันทึกเรทแล้ว ออเดอร์เดิมยังใช้เรทเดิม</p>}
@@ -90,14 +140,21 @@ export function ExchangeRate(){
      <span>{p.name}</span><strong>{dollars(p.before.details?.price_usd)} → {dollars(p.after.details?.price_usd)}</strong>
     </div>):<p className="muted">ยังไม่มีแพ็กเกจที่เผยแพร่ให้คำนวณตัวอย่าง</p>}
    </Panel>}
-   <Panel title="ประวัติการปรับเรทล่าสุด" aside={history.data&&<small className="fx-history-count">{historyRows.length} รายการล่าสุด</small>}>
+   <p className="fx-scope-notice"><StitchIcon name="warning" size={20}/><span><strong>ข้อควรทราบ</strong> เรทที่บันทึกจะใช้กับใบเสนอราคาและออเดอร์ใหม่ ออเดอร์เดิมยังใช้เรทเดิมที่บันทึกไว้</span></p>
+   <Panel>
+    <div className="fx-card-heading"><h2><StitchIcon name="history" size={18}/>ประวัติการปรับเรทล่าสุด</h2>{history.data&&<small className="fx-history-count">{historyRows.length} รายการล่าสุด</small>}</div>
     <ReadNotice error={history.error} cached={!!history.data}/>
-    {history.loading&&!history.data?<Loading/>:history.data&&(historyRows.length?historyRows.map(r=><div className="history-line" key={r.id}>
-     <span><strong>{r.origin==='lfx'?'LFX อัตโนมัติ':'กำหนดเอง'}</strong><small><time dateTime={r.at}>{dateTime(r.at)}</time></small></span><b>{Number(r.lak_per_usd).toLocaleString('en-US',{maximumFractionDigits:6})} LAK</b>
-    </div>):<Empty title="ยังไม่มีประวัติเรท"/>)}
+    {history.loading&&!history.data?<Loading/>:history.data&&(historyRows.length?<ul className="fx-history-list" aria-label="ประวัติการปรับเรทล่าสุด">{historyRows.map(entry=><li key={`${entry.origin}:${entry.id}`}>
+     <div><strong>{Number(entry.lak_per_usd).toLocaleString('en-US',{maximumFractionDigits:6})} LAK</strong><small><time dateTime={entry.at}>{dateTime(entry.at)}</time> · {entry.origin==='lfx'?'ดึงอัตโนมัติ LFX':'บันทึกเรทกำหนดเอง'}</small></div>
+     <span className="fx-history-kind">{entry.origin==='lfx'?'Auto':'Manual'}</span>
+    </li>)}</ul>:<Empty title="ยังไม่มีประวัติเรท"/>)}
     <a className="secondary fx-audit-link" href="#/store/audit?category=fx&from=fx">ดูกิจกรรมการเปลี่ยนเรท<StitchIcon name="chevron_right" size={16}/></a>
    </Panel>
    <p className="footnote">LFX ไม่ได้ระบุวันเผยแพร่ในข้อมูลที่ดึงมา เวลาที่แสดงคือเวลาดึงข้อมูลของระบบ</p>
+   <div className="fx-save-dock">
+    <button className="secondary" disabled={busy||!dirty} onClick={cancelDraft}>ยกเลิก</button>
+    <button className="primary" disabled={unavailable||!dirty} onClick={save}><StitchIcon name="check_circle" size={20}/>บันทึกการตั้งค่า</button>
+   </div>
   </>}
  </div>;
 }

@@ -49,6 +49,48 @@ test('settings refresh failure preserves the draft and blocks writes until recov
  fail=false;await page.getByRole('button',{name:'ลองโหลดอีกครั้ง'}).click();await expect(page.getByRole('button',{name:'บันทึกข้อมูลรับเงิน'})).toBeEnabled();await expect(page.getByLabel('คำแนะนำการชำระเงิน')).toHaveValue('ร่างรับชำระเงิน');
 });
 
+test('E08 keeps the draft and requires review before saving over a newer markup',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await open(page);
+ await page.getByRole('navigation',{name:'เมนูหลัก'}).getByRole('button',{name:'จัดการร้าน',exact:true}).click();
+ await page.getByRole('button',{name:/^ราคาขายและกำไร/}).click();
+ const markup=page.getByLabel('บวกจากทุน (%)',{exact:true});
+ const save=page.getByRole('button',{name:'บันทึกกำไรเริ่มต้น',exact:true});
+ const initial=Number(await markup.inputValue());
+ await markup.fill('17.25');
+ const update=await page.evaluate(async()=>{
+  const state=await (await fetch('/admin/v1/settings')).json();
+  const csrf=/squid_admin_csrf=([^;]+)/.exec(document.cookie)?.[1]??'';
+  return (await fetch('/admin/v1/settings/pricing',{method:'PATCH',headers:{'content-type':'application/json','x-csrf-token':csrf},
+   body:JSON.stringify({value:{default_markup_bps:2450},expected_revision:state.pricing.revision,idempotency_key:crypto.randomUUID()})})).status;
+ });
+ expect(update).toBe(200);
+ await page.evaluate(async()=>{
+  const pending:Promise<unknown>[]=[];
+  window.dispatchEvent(new CustomEvent('admin:refresh',{detail:{waitUntil:(request:Promise<unknown>)=>pending.push(request)}}));
+  await Promise.allSettled(pending);
+ });
+ await expect(markup).toHaveValue('17.25');
+
+ const dismiss=page.waitForEvent('dialog',{timeout:3000}).then(async dialog=>{
+  expect(dialog.message()).toContain('24.5%');
+  expect(dialog.message()).toContain('17.25%');
+  await dialog.dismiss();
+ });
+ await Promise.all([save.click(),dismiss]);
+ expect((await (await page.request.get('/admin/v1/settings')).json()).pricing.value.default_markup_bps).toBe(2450);
+ await expect(markup).toHaveValue('17.25');
+
+ const accept=page.waitForEvent('dialog',{timeout:3000}).then(dialog=>dialog.accept());
+ await Promise.all([save.click(),accept]);
+ const saved=page.getByText('บันทึกเรียบร้อยแล้ว',{exact:true});
+ await expect(saved).toBeVisible();
+ expect((await (await page.request.get('/admin/v1/settings')).json()).pricing.value.default_markup_bps).toBe(1725);
+ await markup.fill(String(initial));
+ await save.click();
+ await expect(saved).toBeVisible();
+});
+
 test('mobile payment and alert settings preserve separate drafts and refresh clean fields',async({page})=>{
  await page.setViewportSize({width:390,height:844});
  await open(page);
@@ -100,6 +142,55 @@ test('FX refresh failure keeps the draft but prevents saving stale settings unti
  await expect(page.getByLabel('เรท LAK ต่อ USD')).toHaveValue('23234');await expect(page.getByRole('button',{name:'บันทึกอัตราแลกเปลี่ยน'})).toBeDisabled();
  fail=false;await page.getByRole('button',{name:'ลองโหลดอีกครั้ง'}).click();await expect(page.getByRole('alert')).toHaveCount(0);
  await expect(page.getByLabel('เรท LAK ต่อ USD')).toHaveValue('23234');await expect(page.getByRole('button',{name:'บันทึกอัตราแลกเปลี่ยน'})).toBeEnabled();
+});
+
+test('E04 recovers a stale rate draft after the server rejects its old revision',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await open(page);
+ await page.getByRole('navigation',{name:'เมนูหลัก'}).getByRole('button',{name:'จัดการร้าน',exact:true}).click();
+ await page.getByRole('region',{name:'สถานะซัพพลายเออร์และอัตราแลกเปลี่ยน'}).getByRole('button',{name:/^อัตราแลกเปลี่ยน FX/}).click();
+ const initial=(await (await page.request.get('/admin/v1/fx')).json());
+ await page.getByRole('radio',{name:/กำหนดเอง/}).check();
+ const draft=page.getByLabel('เรท LAK ต่อ USD');
+ const save=page.getByRole('button',{name:'บันทึกการตั้งค่า',exact:true});
+ await draft.fill('23250');
+
+ let useOldRead=true;
+ await page.route('**/admin/v1/fx',route=>{
+  const request=route.request();
+  if(request.method()==='GET'&&useOldRead)return route.fulfill({json:initial});
+  if(request.method()==='PATCH'&&request.postDataJSON().rate==='23250')useOldRead=false;
+  return route.continue();
+ });
+ const remote=await page.evaluate(async revision=>{
+  const csrf=/squid_admin_csrf=([^;]+)/.exec(document.cookie)?.[1]??'';
+  const response=await fetch('/admin/v1/fx',{method:'PATCH',headers:{'content-type':'application/json','x-csrf-token':csrf},
+   body:JSON.stringify({mode:'manual',rate:'24000',revision,idempotency_key:crypto.randomUUID()})});
+  return response.status;
+ },initial.revision);
+ expect(remote).toBe(200);
+
+ const rejected=page.waitForResponse(response=>response.url().endsWith('/admin/v1/fx')&&response.request().method()==='PATCH');
+ const confirm=page.waitForEvent('dialog',{timeout:3000}).then(dialog=>dialog.accept());
+ await Promise.all([save.click(),confirm]);
+ expect((await rejected).status()).toBe(409);
+ await expect(page.getByText('ข้อมูลเปลี่ยนแล้ว กรุณาตรวจข้อมูลล่าสุดและลองอีกครั้ง',{exact:true})).toBeVisible();
+ await expect(page.locator('.rate-display')).toContainText('24,000');
+ await expect(draft).toHaveValue('23250');
+
+ const dismissed=page.waitForEvent('dialog',{timeout:3000}).then(async dialog=>{
+  expect(dialog.message()).toContain('24,000');
+  expect(dialog.message()).toContain('23250');
+  await dialog.dismiss();
+ });
+ await Promise.all([save.click(),dismissed]);
+ await expect(draft).toHaveValue('23250');
+ await expect(page.locator('.rate-display')).toContainText('24,000');
+
+ const confirmed=page.waitForEvent('dialog',{timeout:3000}).then(dialog=>dialog.accept());
+ await Promise.all([save.click(),confirmed]);
+ await expect(page.locator('.rate-display')).toContainText('23,250');
+ await expect(save).toBeDisabled();
 });
 
 test('customer order read failure is distinct from an empty history and can recover in place',async({page})=>{

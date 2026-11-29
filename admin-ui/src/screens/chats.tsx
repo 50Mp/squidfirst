@@ -6,7 +6,7 @@ import {ChatIssueContext} from '../components/chat-issue-context';
 import {Chats as ChatList} from './chat-list';
 import {useWideWorkspace} from '../hooks/use-wide-workspace';
 import {Receipt} from '../receipts';
-import {useEffect,useLayoutEffect,useRef,useState} from 'react';import {ChevronLeft,Copy,Gamepad2,MessageSquare,ReceiptText,Search,UserRound,ArrowLeft,ChevronRight,RefreshCw,Zap} from 'lucide-react';
+import {useEffect,useLayoutEffect,useRef,useState} from 'react';import {ChevronLeft,Copy,Gamepad2,MessageSquare,Receipt as ReceiptIcon,ReceiptText,Search,UserRound,ArrowLeft,ChevronRight,RefreshCw,Zap} from 'lucide-react';
 import {api,useResource,navigate,dateTime,dollars,gameName,key,shortId,refreshAll,joinRefresh,type Row} from '../api';import {Panel,ErrorBox,Loading,Empty,OrderRow} from '../components';
 type ChatVisibility='public'|'internal';
 interface SelectedFile {readonly file:File;readonly mime:string}
@@ -203,7 +203,7 @@ export function ChatRoom({id}:{id:string}){
  <button type="button" className="quiet conversation-attach" aria-label="แนบไฟล์หรือรูปภาพ" disabled={busy} onClick={()=>attachmentInput.current?.click()}>
   <StitchIcon name="attach_file" size={22}/>
  </button>
- <textarea ref={messageInput} disabled={busy} aria-label="ข้อความแชท" aria-describedby="chat-keyboard-help" onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.nativeEvent.isComposing&&e.keyCode!==229){e.preventDefault();if(!e.repeat)void send();}}} rows={2} maxLength={2000} placeholder={visibility==='public'?'พิมพ์ข้อความถึงลูกค้า…':'บันทึกสำหรับแอดมินเท่านั้น…'} value={draft} onChange={e=>updateDraft(e.target.value)}/><button className="primary icon-button" aria-label="ส่งข้อความ" disabled={busy||(!draft.trim()&&!attachment)}><span>{wide?"ส่งข้อความ":"ส่ง"}</span><StitchIcon name="send" size={19}/></button></div><ErrorBox message={sendError}/><small id="chat-keyboard-help" className="composer-help">Enter ส่งข้อความ · Shift+Enter ขึ้นบรรทัดใหม่</small></form></div></section>{wide&&<aside className="support-desk-customer" aria-label="ข้อมูลลูกค้า">{profile.data&&<Panel title="ข้อมูลลูกค้า"><div className="support-profile-head"><span className="avatar" aria-hidden="true">{username?.slice(0,2).toUpperCase()}</span><div><strong>{username}</strong><p className="muted">สมัคร {dateTime(profile.data.customer.created_at)}</p></div></div><div className="profile-counts"><div><strong>{profile.data.total_orders}</strong><span>ออเดอร์ทั้งหมด</span></div><div><strong>{profile.data.issue_orders}</strong><span>มีปัญหา</span></div></div><button className="secondary wide" onClick={()=>navigate('/customers/'+id)}>ดูประวัติลูกค้า</button></Panel>}<ChatIssueContext customerId={id} expanded/></aside>}</div></div>;
+ <textarea ref={messageInput} disabled={busy} aria-label="ข้อความแชท" aria-describedby="chat-keyboard-help" onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.nativeEvent.isComposing&&e.keyCode!==229){e.preventDefault();if(!e.repeat)void send();}}} rows={2} maxLength={2000} placeholder={visibility==='public'?'พิมพ์ข้อความถึงลูกค้า…':'บันทึกสำหรับแอดมินเท่านั้น…'} value={draft} onChange={e=>updateDraft(e.target.value)}/><button className="primary icon-button" aria-label="ส่งข้อความ" disabled={busy||(!draft.trim()&&!attachment)}><span>{wide?"ส่งข้อความ":"ส่ง"}</span><StitchIcon name="send" size={wide?19:18}/></button></div><ErrorBox message={sendError}/><small id="chat-keyboard-help" className="composer-help">Enter ส่งข้อความ · Shift+Enter ขึ้นบรรทัดใหม่</small></form></div></section>{wide&&<aside className="support-desk-customer" aria-label="ข้อมูลลูกค้า">{profile.data&&<Panel title="ข้อมูลลูกค้า"><div className="support-profile-head"><span className="avatar" aria-hidden="true">{username?.slice(0,2).toUpperCase()}</span><div><strong>{username}</strong><p className="muted">สมัคร {dateTime(profile.data.customer.created_at)}</p></div></div><div className="profile-counts"><div><strong>{profile.data.total_orders}</strong><span>ออเดอร์ทั้งหมด</span></div><div><strong>{profile.data.issue_orders}</strong><span>มีปัญหา</span></div></div><button className="secondary wide" onClick={()=>navigate('/customers/'+id)}>ดูประวัติลูกค้า</button></Panel>}<ChatIssueContext customerId={id} expanded/></aside>}</div></div>;
 }
 function customerIdentity(username:string,displayName?:string|null){
  const name=displayName?.trim()||username;
@@ -295,9 +295,9 @@ export function Customer({id}:{id:string}){
    </div>
    <ProfileNote customerId={id} latest={data.latest_internal_note??null}/>
    <div className="profile-actions">
-    <button className="primary wide" onClick={()=>navigate(chatPath)}><MessageSquare size={18} aria-hidden="true"/>เปิดห้องแชท</button>
+    <button className="primary wide" onClick={()=>navigate(chatPath)}><MessageSquare size={20} aria-hidden="true"/>เปิดห้องแชท</button>
     <button className="secondary wide" onClick={()=>{setIssue(false);setCursor('');ordersHeading.current?.focus();}}>
-     <ReceiptText size={18} aria-hidden="true"/>ดูทุกออเดอร์ของลูกค้านี้
+     <ReceiptIcon size={20} aria-hidden="true"/>ดูทุกออเดอร์ของลูกค้านี้
     </button>
    </div>
   </Panel>

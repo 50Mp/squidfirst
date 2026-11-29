@@ -7,6 +7,7 @@ interface ChatCardProps {readonly customer:Row;readonly active?:boolean;readonly
 export function ChatCard({customer:c,active=false,compact=false}:Readonly<ChatCardProps>){
  const id=encodeURIComponent(c.id);
  const order=c.matched_order??c.latest_order;
+ const name=typeof c.display_name==='string'&&c.display_name.trim()||c.username;
  if(compact)return <article className="chat-card support-queue-row" data-active={active}>
   <button aria-label="เปิดแชทตอบกลับ" aria-current={active?'page':undefined} onClick={()=>navigate('/chats/'+id)}>
    <span className="avatar" aria-hidden="true">{c.username.slice(0,2).toUpperCase()}</span>
@@ -20,8 +21,8 @@ export function ChatCard({customer:c,active=false,compact=false}:Readonly<ChatCa
  return <article className={'chat-card'+(c.unread>0?' has-unread':'')} data-active={active}>
   <div className="chat-card-heading">
    <a className="chat-card-customer" href={'#/customers/'+id} aria-label={'รายละเอียดลูกค้า '+c.username}>
-    <span className="avatar" aria-hidden="true">{c.username.slice(0,2).toUpperCase()}</span>
-    <span className="chat-card-identity"><strong>{c.username}</strong><small>{c.order_count} ออเดอร์ · {c.disabled?'บัญชีถูกระงับ':'บัญชีลูกค้า'}</small></span>
+    <span className="avatar" aria-hidden="true">{name.slice(0,2).toUpperCase()}</span>
+    <span className="chat-card-identity"><strong>{name}</strong><small>{name!==c.username?'@'+c.username+' · ':''}{c.order_count} ออเดอร์ · {c.disabled?'บัญชีถูกระงับ':'บัญชีลูกค้า'}</small></span>
    </a>
    <span className="stitch-chat-card-meta">{c.unread>0?<span className="chat-unread-label">ยังไม่อ่าน <b>{c.unread}</b></span>:<span className="read-label">อ่านแล้ว</span>}{c.last_message_at&&<time dateTime={c.last_message_at}>{dateTime(c.last_message_at)}</time>}</span>
   </div>
