@@ -29,10 +29,16 @@ void main() {
   final nativeOrigin = Uri.tryParse(
     const String.fromEnvironment('BUYER_API_ORIGIN'),
   );
+  final windowsFixture =
+      kDebugMode &&
+      defaultTargetPlatform == TargetPlatform.windows &&
+      const bool.fromEnvironment('BUYER_WINDOWS_LOOPBACK') &&
+      nativeOrigin?.scheme == 'http' &&
+      nativeOrigin?.host == '127.0.0.1';
   final validNativeOrigin =
       !kIsWeb &&
       nativeOrigin != null &&
-      nativeOrigin.scheme == 'https' &&
+      (nativeOrigin.scheme == 'https' || windowsFixture) &&
       nativeOrigin.host.isNotEmpty &&
       nativeOrigin.userInfo.isEmpty;
   if (kIsWeb && const bool.fromEnvironment('BUYER_WEB_SESSION')) {

@@ -1,6 +1,6 @@
 # SQUID FIRST Buyer · Flutter
 
-แอป Buyer สำหรับ Android และ iOS ช่วงแรกเปิดหน้าพรีวิว F05 ด้วยข้อมูลจำลอง เพื่อทดสอบการเลือกไฟล์และการกลับไปอ่านสถานะของออเดอร์เดิม แบบอ้างอิงคือ [Buyer Stitch F05](https://stitch.google.com/preview/9653504884438224273?node-id=01e445edd6944788ad2d1bad4720ef61)
+แอป Buyer สำหรับ Android, iOS, Web และ Windows ช่วงแรกเปิดหน้าพรีวิว F05 ด้วยข้อมูลจำลอง เพื่อทดสอบการเลือกไฟล์และการกลับไปอ่านสถานะของออเดอร์เดิม แบบอ้างอิงคือ [Buyer Stitch F05](https://stitch.google.com/preview/9653504884438224273?node-id=01e445edd6944788ad2d1bad4720ef61)
 
 ```sh
 flutter pub get
@@ -32,3 +32,22 @@ node --import tsx tests/miniapp/server.ts --buyer-flutter-web
 ใน fixture ร้านค้าและแชทอ่านแค็ตตาล็อกเดียวกัน เลือกแพ็ก กรอก UID ยืนยันยอด แล้วแนบสลิปทดสอบในออเดอร์ได้ ฟีดใช้ข้อมูลตัวอย่างแยกจากข้อมูลออเดอร์
 
 สำหรับรันบนมือถือ ให้กำหนด origin HTTPS ของ Buyer API ในสภาพแวดล้อมทดสอบด้วย `flutter run --dart-define=BUYER_API_ORIGIN=https://buyer.example.test` เซสชันของมือถือใช้ได้ระหว่างเปิดแอปและล้างเมื่อออกจากระบบ ให้ใช้ URL ของระบบทดสอบจริงแทน URL ตัวอย่าง
+
+## แอป Windows
+
+ใช้ Visual Studio ที่มี workload **Desktop development with C++** และตรวจด้วย `flutter doctor -v` รันคำสั่งจากโฟลเดอร์ `buyer-flutter/`
+
+```powershell
+flutter run -d windows
+flutter build windows
+```
+
+คำสั่งด้านบนเปิดโหมดพรีวิว ถ้าจะเชื่อม Buyer API ให้เพิ่ม `--dart-define=BUYER_API_ORIGIN=https://...` พร้อม origin HTTPS ของระบบที่ต้องการทดสอบ สำหรับแจก Release ให้แจกทั้งโฟลเดอร์ `build/windows/x64/runner/Release/` ซึ่งมี `squidfirst_buyer.exe` และไฟล์ที่แอปใช้
+
+ทดสอบกับฐานข้อมูลในหน่วยความจำได้โดยเปิด fixture `node --import tsx tests/miniapp/server.ts` จากโฟลเดอร์หลัก แล้วรัน Buyer จากโฟลเดอร์ `buyer-flutter/`
+
+```powershell
+flutter run -d windows --dart-define=BUYER_API_ORIGIN=http://127.0.0.1:3101 --dart-define=BUYER_WINDOWS_LOOPBACK=true
+```
+
+เข้าสู่ระบบด้วยบัญชี fixture ตามที่ระบุสำหรับ Web ตัวเลือก HTTP นี้ใช้ได้กับ Windows Debug และ `127.0.0.1` เท่านั้น
