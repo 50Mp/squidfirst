@@ -5,8 +5,21 @@ const reviewPreview = '**' + reviewPath + '&limit=1';
 
 test('Expo overview loads its fonts, reads dashboard data and opens the original order queue', async ({page}) => {
   const errors: string[] = [];
+  const blocked: string[] = [];
+  const assets = new Map<string, number>();
   page.on('pageerror', error => errors.push(error.message));
-  await page.goto('/preview?ui=expo');
+  page.on('console', message => {
+    if (message.type() === 'error' && /content security policy/i.test(message.text())) blocked.push(message.text());
+  });
+  page.on('response', response => {
+    const {pathname} = new URL(response.url());
+    if (/\.(?:js|css|woff2)$/.test(pathname) && pathname.startsWith('/admin-app')) {
+      assets.set(pathname, response.status());
+    }
+  });
+  const expoDocument = await page.goto('/preview?ui=expo');
+  expect(expoDocument?.ok()).toBe(true);
+  expect(expoDocument?.headers()['content-security-policy']).toContain("style-src 'self' 'unsafe-inline'");
   await expect(page.getByRole('heading', {name: 'ภาพรวม'})).toBeVisible();
   const queueResponse = await page.request.get(reviewPath);
   expect(queueResponse.ok()).toBe(true);
@@ -41,7 +54,10 @@ test('Expo overview loads its fonts, reads dashboard data and opens the original
   expect(fonts.iconLoaded).toBe(true);
   expect(fonts.interLoaded).toBe(true);
   expect(fonts.icons).toEqual(Array(11).fill(22));
-  expect(errors).toEqual([]);
+  expect([...assets.keys()].some(path => /^\/admin-app-expo\/.*\.js$/.test(path))).toBe(true);
+  expect([...assets.keys()].some(path => /^\/admin-app-expo\/.*\.css$/.test(path))).toBe(true);
+  expect(assets.get('/admin-app-expo/fonts/inter-latin.woff2')).toBe(200);
+  expect(assets.get('/admin-app-expo/fonts/stitch-material-symbols.woff2')).toBe(200);
 
   await page.setViewportSize({width: 390, height: 1451});
   await page.screenshot({path: 'artifacts/expo-a01/a01-queue-390.png'});
@@ -50,12 +66,18 @@ test('Expo overview loads its fonts, reads dashboard data and opens the original
   await expect(page).toHaveURL(/\/admin-app\/#\/orders\?status=payment_review/);
   await expect(page.getByLabel('กรองสถานะ')).toHaveValue('payment_review');
   await expect(page.locator('.order-card')).toHaveCount(queue.data.length);
+  expect([...assets.keys()].some(path => /^\/admin-app\/assets\/.*\.js$/.test(path))).toBe(true);
+  expect([...assets.keys()].some(path => /^\/admin-app\/assets\/.*\.css$/.test(path))).toBe(true);
+  expect([...assets].filter(([, status]) => status >= 400)).toEqual([]);
+  expect(errors).toEqual([]);
+  expect(blocked).toEqual([]);
   await page.goBack();
   await expect(page.getByRole('heading', {name: 'ภาพรวม'})).toBeVisible();
 });
 
 test('Expo requires a session and can recover a failed queue read', async ({page}) => {
   await page.route('https://telegram.org/js/**', route => route.fulfill({contentType: 'application/javascript', body: ''}));
+  expect((await page.request.get('/admin/v1/me')).status()).toBe(401);
   await page.goto('/admin-app-expo/');
   await expect(page.getByRole('alert')).toContainText('เปิดแอปนี้จาก Telegram');
   await expect(page.getByRole('heading', {name: 'ภาพรวม'})).toHaveCount(0);
@@ -130,9 +152,17 @@ test('Expo explains missing order costs and the recent order detail returns to t
   await expect(detail.getByRole('heading', {name: /รายละเอียดออเดอร์/})).toBeVisible();
   await expect(detail.getByText('#' + ref, {exact: true}).first()).toBeVisible();
   expect(new URL(page.url()).hash.split('?')[0]).toBe('#/orders/' + encodeURIComponent(recent.id));
+  const orderUrl = page.url();
+  const reloaded = await page.reload();
+  expect(reloaded?.ok()).toBe(true);
+  expect(reloaded?.headers()['content-security-policy']).toContain("script-src 'self' https://telegram.org");
+  await expect(page).toHaveURL(orderUrl);
+  await expect(detail.getByText('#' + ref, {exact: true}).first()).toBeVisible();
   await page.getByRole('button', {name: 'ย้อนกลับ', exact: true}).click();
   await expect(page).toHaveURL(/\/admin-app-expo\/$/);
   await expect(page.getByRole('heading', {name: 'ภาพรวม'})).toBeVisible();
+  await page.goto('/admin-app/#/orders/' + encodeURIComponent(recent.id));
+  await expect(detail.getByText('#' + ref, {exact: true}).first()).toBeVisible();
 });
 
 test('Expo waits for a real zero queue from the API before showing the empty state', async ({page}) => {

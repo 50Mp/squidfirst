@@ -7,15 +7,22 @@ import {useWideWorkspace} from './hooks/use-wide-workspace';
 import {NavigationCount} from './components/navigation-count';
 import {PullToRefresh} from './pull-refresh';
 import {Fragment,lazy,Suspense,useEffect,useState} from 'react';
-import {LayoutDashboard,ClipboardList,MessagesSquare,SlidersHorizontal,RefreshCw,ShieldCheck,WifiOff,UserRound,Search,Package,Store as StoreIcon,TrendingUp} from 'lucide-react';
+import {LayoutDashboard,ClipboardList,MessagesSquare,SlidersHorizontal,RefreshCw,ShieldCheck,WifiOff,UserRound,Search,Package,TrendingUp} from 'lucide-react';
 import {api,refreshAll,navigate} from './api';import {SquidMark,Loading,ErrorBox} from './components';import {Overview} from './screens/overview';import {Chats,ChatRoom,Customer} from './screens/chats';import {Store,Sources,ExchangeRate} from './screens/store';import {Games,Products,GamePackages,ProductEditor} from './screens/products';import {ShopSettings,Audit,Backups} from './screens/settings';
 
 const tabs=[['/',LayoutDashboard,'ภาพรวม'],['/orders',ClipboardList,'ออเดอร์'],['/chats',MessagesSquare,'แชท'],['/store',SlidersHorizontal,'จัดการร้าน']] as const;
-const desktopLinks=[['/store/products',Package,'เกมและแพ็กเกจ'],['/store/sources',StoreIcon,'ซัพพลายเออร์'],['/store/pricing',TrendingUp,'ราคาขายและกำไร']] as const;
+const desktopLinks=[['/store/products',Package,'เกมและแพ็กเกจ'],['/store/sources',SupplierNetworkIcon,'ซัพพลายเออร์'],['/store/pricing',TrendingUp,'ราคาขายและกำไร']] as const;
 const ExpoPreview=import.meta.env.VITE_EXPO_FLOW_PREVIEW
  && ['localhost','127.0.0.1'].includes(location.hostname)
  && new URLSearchParams(location.search).get('ui')==='expo-flow'
  ? lazy(()=>import('virtual:expo-overview')) : null;
+
+function SupplierNetworkIcon({size}:{size:number}){
+ return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+  <circle cx="6" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><circle cx="18" cy="12" r="3"/>
+  <path d="M9 6h4a4 4 0 0 1 4 4v0"/><path d="M9 18h4a4 4 0 0 0 4-4v0"/>
+ </svg>;
+}
 
 function OrderSearch(){
  const [search,setSearch]=useState('');
@@ -39,16 +46,17 @@ export default function App(){const [session,setSession]=useState<'loading'|'rea
  const overviewMode=parts.length===0,chatMode=parts[0]==='chats'&&Boolean(parts[1]);
  const mobileOrderList=pathname==='/orders'&&!wide;
  const mobileChatList=pathname==='/chats'&&!wide;
- const mobileStoreHub=pathname==='/store'&&!wide;
- const overviewTabs=mobileOrderList||mobileChatList||mobileStoreHub;
+ const mobileStoreNavigation=!wide&&parts[0]==='store'&&(!parts[1]||['products','sources','games','pricing'].includes(parts[1]));
+ const fxDetail=pathname==='/store/fx';
+ const overviewTabs=mobileOrderList||mobileChatList||mobileStoreNavigation;
  const storeDetail=parts[0]==='store'&&['fx','audit'].includes(parts[1]);
  const healthy=online&&connected;
  const connectionLabel=healthy?'ระบบปกติ':online?'กำลังเชื่อมต่อ':'ออฟไลน์';
  const currentDesktopLink=desktopLinks.find(([url])=>pathname===url||pathname.startsWith(url+'/'))?.[0];
- const desktopLink=([url,Icon,label]:(typeof desktopLinks)[number])=><a key={url} className="desktop-nav-link" href={'#'+url} aria-current={currentDesktopLink===url?'page':undefined}><Icon size={19}/>{label}</a>;
+ const desktopLink=([url,Icon,label]:(typeof desktopLinks)[number])=><a key={url} className="desktop-nav-link" href={'#'+url} aria-current={currentDesktopLink===url?'page':undefined}><Icon size={url==='/store/sources'?20:19}/>{label}</a>;
  return <>{ExpoPreview&&<div className="expo-flow-overview" hidden={!overviewMode} style={overviewMode?{height:'100dvh',display:'flex',flexDirection:'column'}:undefined}>
   <Suspense fallback={<Loading/>}><ExpoPreview navigate={navigate}/></Suspense>
- </div>}{(!ExpoPreview||!overviewMode)&&<div className={'app-shell'+(chatMode?' chat-mode':'')+(parts[0]==='orders'?' order-mode':'')+(overviewMode?' overview-mode':'')+(storeDetail?' store-detail-shell':'')} data-stitch-tab-bar={overviewTabs?parts[0]:undefined}>
+ </div>}{(!ExpoPreview||!overviewMode)&&<div className={'app-shell'+(chatMode?' chat-mode':'')+(parts[0]==='orders'?' order-mode':'')+(overviewMode?' overview-mode':'')+(storeDetail?' store-detail-shell':'')+(fxDetail?' fx-detail-shell':'')} data-stitch-tab-bar={overviewTabs?parts[0]:undefined}>
   <PullToRefresh key={path}/>
   <aside className="sidebar">
    <button className="brand" onClick={()=>navigate('/')}><SquidMark/><span>Squid first<small>Operations Portal</small></span></button>
@@ -66,13 +74,13 @@ export default function App(){const [session,setSession]=useState<'loading'|'rea
    <div className="sidebar-footer"><ShieldCheck size={17}/><span>ระบบร้าน<small>{connectionLabel}</small></span></div>
   </aside>
   <div className="main-wrap">
-   <div className={'topbar'+(mobileOrderList?' stitch-order-list-topbar':mobileChatList?' stitch-chat-list-topbar':mobileStoreHub?' stitch-store-hub-topbar':'')}>
+   <div className={'topbar'+(mobileOrderList?' stitch-order-list-topbar':mobileChatList?' stitch-chat-list-topbar':mobileStoreNavigation?' stitch-store-hub-topbar':'')}>
     <button className="mobile-brand" aria-label="กลับหน้าภาพรวม" onClick={()=>navigate('/')}><span className="app-monogram" aria-hidden="true">{overviewTabs?'SQ':<SquidMark/>}</span><span><strong>{parts[0]==='orders'?'ออเดอร์':parts[0]==='chats'||parts[0]==='customers'?'แชทลูกค้า':parts[0]==='store'?'จัดการร้าน':'ภาพรวม'}</strong><small>Squid first</small></span></button>
     <OrderSearch/>
     <span className={'connection '+(demo?'design-preview-label ':'')+(healthy?'online':'offline')}>{demo?'พรีวิวข้อมูลจำลอง':connectionLabel}</span>
     <span className="desktop-currency">USD</span>
     <button className="quiet icon-button" aria-label="รีเฟรชข้อมูล" onClick={refreshAll}><RefreshCw size={17}/></button>
-    <span className="admin-avatar" aria-label="บัญชีแอดมิน">{mobileOrderList?<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 22v-2a8 8 0 0 1 16 0v2"/></svg>:<UserRound size={20} aria-hidden="true"/>}</span><span className="desktop-owner">เจ้าของร้าน</span>
+    <span className="admin-avatar" aria-label="บัญชีแอดมิน">{mobileOrderList||mobileStoreNavigation?<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 22v-2a8 8 0 0 1 16 0v2"/></svg>:<UserRound size={20} aria-hidden="true"/>}</span><span className="desktop-owner">เจ้าของร้าน</span>
    </div>
    {!online&&<div className="offline-banner"><WifiOff size={16}/>ออฟไลน์ ข้อมูลที่แสดงอาจยังไม่อัปเดต</div>}
    <main key={parts[0]} ref={previewPage}>{screen}</main>

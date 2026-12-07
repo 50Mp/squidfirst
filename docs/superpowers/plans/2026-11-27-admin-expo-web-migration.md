@@ -38,9 +38,13 @@
 ### 1. พิสูจน์ build และ URL พรีวิว · 10% · 1–2 วัน
 
 - [ ] บันทึกเส้นทางจริงจาก `App.tsx` และรายการลิงก์จาก Telegram เก็บ baseline Playwright, build size และภาพปัจจุบัน
-- [ ] รัน export ของ prototype เดิม ตรวจ `/admin-app-expo/`, JS/CSS, ฟอนต์, รูป และ chunk ที่โหลดภายหลัง รวมถึง reload ลิงก์ตรง ใช้ `experiments.baseUrl` ที่ตั้งไว้และยืนยันจากไฟล์ export จริง [Expo app config](https://docs.expo.dev/versions/latest/config/app/#baseurl)
+- [x] รัน export ของ prototype เดิม ตรวจ `/admin-app-expo/`, JS/CSS และฟอนต์ รวมถึง reload ลิงก์ออเดอร์ใน `/admin-app/` ยืนยัน `experiments.baseUrl` จากไฟล์ export จริง รอบนี้ Expo export มี JS entry เดียวและไม่มีไฟล์ภาพในชุด export [Expo app config](https://docs.expo.dev/versions/latest/config/app/#baseurl)
 - [ ] ตรวจ Browser Console และ CSP จริงจาก `src/admin/static.ts` โดยเฉพาะการสร้าง stylesheet ของ RN Web, script ของ Telegram และการโหลดไฟล์แนบ หากติด CSP ให้พิสูจน์วิธี scoped ที่ใช้ได้จริงก่อนย้ายหน้าจำนวนมาก
-- [ ] ผ่านเมื่อ build ทั้งสองเปิดบน origin เดียวกันได้ และพรีวิวใช้ API dev เดิมโดยมีคำตอบ 401 ตามปกติเมื่อยังไม่มีเซสชัน
+- [x] build ทั้งสองเปิดบน origin เดียวกันได้ และพรีวิวใช้ API dev เดิมโดย `/admin/v1/me` ตอบ 401 เมื่อยังไม่มีเซสชัน
+
+**ผลพรีวิว local 2026-11-30** Expo typecheck และ export ผ่าน ไฟล์ JS ขนาด 427,022 ไบต์ก่อนบีบอัด และโหลด CSS กับฟอนต์ Inter และ Material Symbols จาก `/admin-app-expo/` ได้ ชุด Playwright Expo ผ่าน 20/20 รวมการกดจาก `/admin-app-expo/` ไปคิว `/admin-app/#/orders?status=payment_review` เปิดออเดอร์ด้วย `#/orders/:id` โดยตรง โหลดรายละเอียดเดิมหลังรีเฟรช และย้อนจากรายละเอียดที่เปิดจากหน้าภาพรวมได้
+
+Chromium ไม่พบ CSP error ในเส้นทางที่ทดสอบ Expo ใช้ policy ของเซิร์ฟเวอร์พรีวิว ส่วน Vite ใช้ policy จาก `src/admin/static.ts` แล้ว งานตรวจ CSP ของ Expo เมื่อเปลี่ยนเส้นทางจริงและ Telegram WebView บนมือถือยังเปิดอยู่
 
 ### 2. ย้าย Shell และ session · Flow H · 10% · 1–2 วัน
 

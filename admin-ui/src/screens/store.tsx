@@ -99,11 +99,11 @@ export function ExchangeRate(){
      <div className="mode-options">
       <label className={mode==='lfx'?'selected':''}>
        <input type="radio" name="fx-mode" value="lfx" checked={mode==='lfx'} onChange={()=>{setMode('lfx');setDirty(true);setSaved(false);clearPreview();}}/>
-       <span><strong>LFX อัตโนมัติ</strong><small>ใช้ USD ช่วง 15:00–16:00 ที่ดึงมาเก็บล่าสุด</small></span>
+       <span className="fx-mode-copy"><span className="fx-mode-label"><strong>LFX อัตโนมัติ</strong><span className="fx-option-tag" aria-hidden="true">รอบ 15:00–16:00 UTC+7</span></span><small>ใช้เรท USD ที่ดึงมาเก็บล่าสุดตามรอบที่กำหนด</small></span>
       </label>
       <label className={mode==='manual'?'selected':''}>
        <input type="radio" name="fx-mode" value="manual" checked={mode==='manual'} onChange={()=>{setMode('manual');setDirty(true);setSaved(false);clearPreview();}}/>
-       <span><strong>กำหนดเอง (Manual Override)</strong><small>ใช้เรทนี้จนกว่าจะสลับกลับ LFX</small></span>
+       <span className="fx-mode-copy"><span className="fx-mode-label"><strong>กำหนดเอง (Manual Override)</strong>{data.mode==='manual'&&<span className="fx-option-tag fx-option-active" aria-hidden="true">กำลังใช้งาน</span>}</span><small>ใช้เรทนี้จนกว่าจะสลับกลับ LFX</small></span>
       </label>
      </div>
     </fieldset>
@@ -116,14 +116,14 @@ export function ExchangeRate(){
     </div>
     <dl className="fx-facts">
      <div><dt><StitchIcon name="schedule" size={15}/>รอบข้อมูล LFX</dt><dd>15:00–16:00 UTC+7</dd></div>
-     <div><dt>{data.mode==='manual'?'บันทึก':'ดึงข้อมูล'}ล่าสุด</dt><dd>{dateTime(data.rate?.provided_at??data.rate?.fetched_at)}</dd></div>
+     <div><dt><StitchIcon name="calendar_today" size={16}/>{data.mode==='manual'?'วันที่บันทึกเรท':'วันที่ดึงเรท'}</dt><dd>{dateTime(data.rate?.provided_at??data.rate?.fetched_at)}</dd></div>
     </dl>
    </Panel>
    <Panel>
-    <div className="fx-card-heading"><h2><StitchIcon name="tune" size={18}/>{mode==='manual'?'ปรับแต่งเรทด้วยตนเอง':'ปรับแต่งเรท'}</h2></div>
+    <div className="fx-card-heading fx-edit-heading"><h2><span className="fx-edit-icon"><StitchIcon name="tune" size={18}/></span>{mode==='manual'?'ปรับแต่งเรทด้วยตนเอง':'ปรับแต่งเรท'}</h2>{mode==='manual'&&data.mode==='manual'&&<span className="fx-override-badge">เปิดใช้งานอยู่ (Active Override)</span>}</div>
     <fieldset className="fx-settings-fields" disabled={unavailable}>
      <legend className="sr-only">ปรับแต่งและบันทึกเรท</legend>
-     {mode==='manual'&&<Field label="1 USD เท่ากับกี่ LAK"><div className="input-suffix">
+     {mode==='manual'&&<Field label="อัตราแลกเปลี่ยนกำหนดเอง (LAK ต่อ 1 USD)"><div className="input-suffix fx-rate-input">
       <input aria-label="เรท LAK ต่อ USD" inputMode="decimal" value={rate} onChange={e=>{setRate(e.target.value);setDirty(true);setSaved(false);clearPreview();}}/><span>LAK</span>
      </div></Field>}
      {mode==='lfx'&&data.mode!=='lfx'&&<p className="notice">บันทึกโหมด LFX แล้วโหลดเรทล่าสุดก่อนคำนวณ</p>}

@@ -12,21 +12,29 @@ interface ShopSettingsData {
 }
 
 function useSettingDraft<T>(remote:Versioned<T>|undefined){
- const [draft,setDraft]=useState<Versioned<T>>();
+ const [draft,setDraft]=useState<{value:T;base:Versioned<T>}>();
  const [acknowledged,setAcknowledged]=useState<Versioned<T>>();
  const current=acknowledged&&(!remote||remote.revision<acknowledged.revision)?acknowledged:remote;
  return {
   value:(draft??current)?.value,
-  revision:(draft??current)?.revision,
+  revision:(draft?.base??current)?.revision,
+  base:draft?.base,
   dirty:!!draft,
   edit(value:T){
-   if(current)setDraft(previous=>({value,revision:previous?.revision??current.revision}));
+   if(current)setDraft(previous=>({value,base:previous?.base??current}));
   },
   accept(value:T,revision:number){
    setAcknowledged({value,revision});
    setDraft(undefined);
   },
  };
+}
+
+function sameAccounts(left:BankAccount[],right:BankAccount[]){
+ return left.length===right.length&&left.every((account,index)=>{
+  const other=right[index];
+  return account.bank===other.bank&&account.name===other.name&&account.number===other.number;
+ });
 }
 
 export function ShopSettings({pricing=false}:{pricing?:boolean}){
@@ -74,6 +82,24 @@ export function ShopSettings({pricing=false}:{pricing?:boolean}){
 
  const payment=payments.value;
  function editPayments(value:PaymentSettings){payments.edit(value);setSaved(false);}
+ function savePayments(){
+  const base=payments.base,latest=data?.payments;
+  if(!payment||!base||!latest||locked||saving.current)return;
+  let value=payment,revision=base.revision;
+  if(latest.revision>base.revision){
+   const changedInstructions=payment.instructions!==base.value.instructions;
+   const changedAccounts=!sameAccounts(payment.accounts,base.value.accounts);
+   const conflictingInstructions=changedInstructions&&latest.value.instructions!==base.value.instructions&&latest.value.instructions!==payment.instructions;
+   const conflictingAccounts=changedAccounts&&!sameAccounts(latest.value.accounts,base.value.accounts)&&!sameAccounts(latest.value.accounts,payment.accounts);
+   if(conflictingInstructions||conflictingAccounts){
+    setFailure('ข้อมูลรับเงินส่วนเดียวกันถูกแก้จากอีกหน้าต่าง ร่างของคุณยังอยู่ กรุณาตรวจข้อมูลล่าสุดก่อนบันทึก');
+    return;
+   }
+   value={instructions:changedInstructions?payment.instructions:latest.value.instructions,accounts:changedAccounts?payment.accounts:latest.value.accounts};
+   revision=latest.revision;
+  }
+  void save('payments',revision,value,savedRevision=>payments.accept(value,savedRevision));
+ }
  const currentMarkup=markup.value??'';
  const enabled=alerts.value??false;
  return <div className="store-detail shop-settings">
@@ -96,7 +122,7 @@ export function ShopSettings({pricing=false}:{pricing?:boolean}){
      </div>)}
      <button className="secondary" disabled={payment.accounts.length>=5} onClick={()=>editPayments({...payment,accounts:[...payment.accounts,{bank:'',name:'',number:''}]})}>เพิ่มบัญชีรับเงิน</button>
      <Field label="คำแนะนำการชำระเงิน"><textarea rows={4} maxLength={2000} value={payment.instructions} onChange={e=>editPayments({...payment,instructions:e.target.value})}/></Field>
-     <button className="primary" disabled={!payments.dirty} onClick={()=>save('payments',payments.revision,payment,revision=>payments.accept(payment,revision))}>บันทึกข้อมูลรับเงิน</button>
+     <button className="primary" disabled={!payments.dirty} onClick={savePayments}>บันทึกข้อมูลรับเงิน</button>
     </Panel>
     <Panel title="การแจ้งเตือนระบบ">
      <Toggle label="แจ้งเตือนเมื่อร้านต้นทางดึงข้อมูลไม่สำเร็จ" checked={enabled} onChange={value=>{alerts.edit(value);setSaved(false);}}/>

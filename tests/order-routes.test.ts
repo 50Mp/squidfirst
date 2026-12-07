@@ -42,6 +42,27 @@ test('public orders never expose supplier data and receipt downloads require own
   const download=await app.inject({url:`/orders/${id}/receipts/${order.receipts[0].id}`,headers});
   assert.deepEqual(download.rawPayload,png);
   assert.equal((await app.inject(`/orders/${id}/receipts/${order.receipts[0].id}`)).statusCode,401);
+  const receiptUrl=`/orders/${id}/receipts`;
+  assert.equal((await app.inject({method:'POST',url:receiptUrl,headers:{'content-type':'image/png'},payload:png})).statusCode,401);
+  assert.equal((await app.inject({method:'POST',url:receiptUrl,headers:{authorization:`Bearer ${'x'.repeat(43)}`,'content-type':'image/png'},payload:png})).statusCode,404);
+  const uploadFile=(mime:string,payload:Buffer,remoteAddress='127.0.0.2')=>app.inject({method:'POST',url:receiptUrl,headers:{authorization:`Bearer ${token}`,'content-type':mime},payload,remoteAddress});
+  assert.equal((await uploadFile('image/jpeg',png)).statusCode,400);
+  assert.equal((await uploadFile('image/gif',png)).statusCode,415);
+  assert.equal((await uploadFile('image/png',Buffer.alloc(5*1024*1024+1))).statusCode,413);
+  for(const [mime,bytes] of [
+   ['image/jpeg',Buffer.from([255,216,255,217])],
+   ['application/pdf',Buffer.from('%PDF-1.7\n%%EOF')],
+   ['image/png',png],
+   ['image/png',png],
+  ] as const){
+   const result=await uploadFile(mime,bytes,'127.0.0.3');
+   assert.equal(result.statusCode,201,result.body);
+  }
+  const overLimit=await uploadFile('image/png',png,'127.0.0.4');
+  assert.equal(overLimit.statusCode,429,overLimit.body);
+  assert.match(overLimit.body,/Receipt limit reached/);
+  const withReceipts=(await app.inject({url:`/orders/${id}`,headers})).json();
+  assert.equal(withReceipts.receipts.length,5);
   const disabled=buildApp(catalog,'admin-secret',service,root,false);
   try{assert.equal((await disabled.inject({method:'POST',url:'/orders',headers,payload:{product_id:product.id,player:{UID:'123'}}})).statusCode,503);}finally{await disabled.close();}
  }finally{await app.close();await db.close();await rm(root,{recursive:true,force:true});}
@@ -97,6 +118,11 @@ test('customer checkout and admin fulfillment share a durable order record',asyn
    assert.equal(result.statusCode,200,result.body);
    order=await detail();
    assert.equal(order.status,status);
+   if(status==='paid'){
+    const rejected=await app.inject({method:'POST',url:`/orders/${id}/receipts`,headers:{...buyer,'content-type':'image/png'},payload:png});
+    assert.equal(rejected.statusCode,409,rejected.body);
+    assert.equal((await detail()).receipts.length,1);
+   }
   }
   const history=await app.inject({url:'/orders',headers:buyer});
   assert.equal(history.statusCode,200,history.body);

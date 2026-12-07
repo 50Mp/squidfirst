@@ -30,12 +30,18 @@ for(const screen of [
  {route:'products?game=free-fire',api:'products?game_id=free-fire',ready:'เพิ่มแพ็กเกจ',empty:''},
  {route:'sources',api:'sources',ready:'ดึงข้อมูลตอนนี้',empty:''},
 ])test(screen.route+' initial read failure has retry, no false empty result or writable defaults',async({page})=>{
+ // A background refresh from earlier activity can recover the screen before the manual retry click.
+ await page.route('**/admin/v1/events?after=*',route=>route.fulfill({json:{data:[],next_cursor:'0'}}));
  await open(page);let fail=true;
  await page.route('**/admin/v1/'+screen.api,r=>fail?r.fulfill({status:503,json:{error:'unavailable'}}):r.continue());
  await page.goto('/admin-app/#/store/'+screen.route);await expect(page.getByRole('alert')).toBeVisible();
  if(screen.empty)await expect(page.getByText(screen.empty,{exact:true})).toHaveCount(0);
  if(screen.ready)for(const button of await page.getByRole('button',{name:screen.ready,exact:true}).all())await expect(button).toBeDisabled();
- fail=false;await page.getByRole('button',{name:'ลองโหลดอีกครั้ง'}).click();await expect(page.getByRole('alert')).toHaveCount(0);
+ fail=false;
+ const loaded=page.waitForResponse(response=>response.url().endsWith('/admin/v1/'+screen.api)&&response.ok());
+ await page.getByRole('button',{name:'ลองโหลดอีกครั้ง'}).click();
+ await loaded;
+ await expect(page.getByRole('alert')).toHaveCount(0);
  if(screen.ready)await expect(page.getByRole('button',{name:screen.ready,exact:true}).first()).toBeVisible();
 });
 
@@ -123,6 +129,49 @@ test('mobile payment and alert settings preserve separate drafts and refresh cle
  await page.reload();
  await expect(instructions).toHaveValue(text);
  await expect(alerts).toBeChecked({checked:initial});
+});
+
+test('G04 saves a payment draft alongside an independent bank account update and keeps conflicting drafts',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await open(page);
+ await page.getByRole('navigation',{name:'เมนูหลัก'}).getByRole('button',{name:'จัดการร้าน',exact:true}).click();
+ await page.getByRole('button',{name:/^บัญชีรับเงินและการแจ้งเตือน/}).click();
+ const instructions=page.getByLabel('คำแนะนำการชำระเงิน');
+ const save=page.getByRole('button',{name:'บันทึกข้อมูลรับเงิน',exact:true});
+ const saved=page.getByText('บันทึกเรียบร้อยแล้ว',{exact:true});
+ const csrf=(await page.context().cookies()).find(cookie=>cookie.name==='squid_admin_csrf')!.value;
+ const origin=new URL(page.url()).origin;
+ async function read(){return (await (await page.request.get('/admin/v1/settings')).json()).payments;}
+ async function update(value:{instructions:string;accounts:{bank:string;name:string;number:string}[]}){
+  const {revision}=await read();
+  const result=await page.request.patch('/admin/v1/settings/payments',{
+   headers:{origin,'x-csrf-token':csrf},data:{value,expected_revision:revision,idempotency_key:randomUUID()},
+  });
+  expect(result.status()).toBe(200);
+  await page.evaluate(async()=>{
+   const pending:Promise<unknown>[]=[];
+   window.dispatchEvent(new CustomEvent('admin:refresh',{detail:{waitUntil:(request:Promise<unknown>)=>pending.push(request)}}));
+   await Promise.allSettled(pending);
+  });
+ }
+ const original=(await read()).value;
+ const remoteAccounts=[{bank:'Test Bank G04',name:'Test receiver',number:'0000000000'}];
+ try{
+  await instructions.fill('ร่างคำแนะนำ G04');
+  await update({...original,accounts:remoteAccounts});
+  await save.click();
+  await expect(saved).toBeVisible();
+  expect((await read()).value).toEqual({instructions:'ร่างคำแนะนำ G04',accounts:remoteAccounts});
+  await expect(page.getByLabel('ธนาคาร',{exact:true})).toHaveValue('Test Bank G04');
+
+  await instructions.fill('ร่างที่แก้พร้อมกัน');
+  const remoteChange={instructions:'คำแนะนำที่อีกหน้าต่างบันทึก',accounts:remoteAccounts};
+  await update(remoteChange);
+  await save.click();
+  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(instructions).toHaveValue('ร่างที่แก้พร้อมกัน');
+  expect((await read()).value).toEqual(remoteChange);
+ }finally{await update(original);}
 });
 
 test('product editor requires all read dependencies and preserves mappings on a failed refresh',async({page})=>{

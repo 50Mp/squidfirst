@@ -162,6 +162,9 @@ test('E05 opens a supplier from the store, preserves selection through filters a
  await page.getByRole('navigation',{name:'เมนูหลัก'}).getByRole('button',{name:'จัดการร้าน',exact:true}).click();
  await page.getByRole('button',{name:/สถานะการดึงข้อมูลซัพพลายเออร์/}).click();
  await expect(page).toHaveURL(/#\/store\/sources$/);
+ const supplierLink=page.getByRole('link',{name:'ซัพพลายเออร์',exact:true});
+ await expect(supplierLink).toHaveAttribute('aria-current','page');
+ await expect(supplierLink.locator('svg circle')).toHaveCount(3);
 
  const suppliers=page.getByRole('table',{name:'รายชื่อซัพพลายเออร์'});
  const inspect=suppliers.getByRole('button',{name:'ตรวจสอบ GGXG Store',exact:true});

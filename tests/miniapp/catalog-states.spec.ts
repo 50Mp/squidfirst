@@ -7,6 +7,8 @@ async function open(page:Page){
  await page.goto('/admin-app/');await expect(page.locator('main h1')).toBeVisible();
 }
 for(const width of [390,1440])test('empty sellable-game catalog is explicit and retry distinguishes a failed read at '+width,async({page})=>{
+ // Keep a background refresh from recovering the catalog before the manual retry.
+ await page.route('**/admin/v1/events?after=*',route=>route.fulfill({json:{data:[],next_cursor:'0'}}));
  await page.setViewportSize({width,height:900});await open(page);let fail=true;
  await page.route('**/admin/v1/products?game_id=free-fire',r=>r.fulfill(fail?{status:503,json:{error:'unavailable'}}:{json:{data:[]}}));
  await page.goto('/admin-app/#/store/products?game=free-fire');await expect(page.getByRole('alert')).toBeVisible();await expect(page.getByText('ยังไม่มีแพ็กเกจขายในเกมนี้',{exact:true})).toHaveCount(0);
@@ -141,4 +143,9 @@ test('E09 separates unavailable suppliers and never compares another game or zon
  await expect(page.getByRole('button',{name:'TH',exact:true})).toHaveAttribute('aria-pressed','true');
  await expect(compare).toBeFocused();
  await expect(page.getByRole('link',{name:/^ตั้งราคา/})).toHaveCount(0);
+ await page.getByRole('button',{name:'ย้อนกลับ',exact:true}).click();
+ await expect(page).toHaveURL(/#\/store\/products\?compare=1$/);
+ await expect(page.getByRole('link',{name:'Free Fire',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'ย้อนกลับ',exact:true}).click();
+ await expect(page).toHaveURL(/#\/store$/);
 });

@@ -24,7 +24,7 @@ export function buildApp(repo: Repository, apiKey?: string,orders?:OrderService,
       return reply.code(401).send({ error: 'Unauthorized' });
     }
   });
-  if(admin){app.register(async routes=>adminRoutes(routes,admin));adminStatic(app);}
+  if(admin){app.register(async routes=>adminRoutes(routes,admin));adminStatic(app,undefined,admin.allowTelegramWebFrame);}
   if(orders&&accounts&&chat)buyerStatic(app);
   app.setErrorHandler((error, request, reply) => {
     if(error instanceof OrderError)return reply.code(error.statusCode).send({error:error.message});

@@ -6,6 +6,7 @@ import {mkdir,readFile,writeFile,stat} from 'node:fs/promises';
 import {chromium} from 'playwright';
 import {openDatabase} from '../src/database.js';
 import {buildApp} from '../src/app.js';
+import {serveAdminExpo} from '../src/admin/static.js';
 import {BotApi,TelegramApiError,runTelegram} from '../src/telegram.js';
 import {runOrderMaintenance} from '../src/order-maintenance.js';
 import {buildAcceptanceConfig,prepareAcceptance,acceptanceReport} from './lib/telegram-acceptance.js';
@@ -23,6 +24,8 @@ async function main(){
  }
  let runtimeActive=false;try{await fetch('http://127.0.0.1:3200/health',{signal:AbortSignal.timeout(1500)});runtimeActive=true;}catch{}
  if(runtimeActive)throw Error('Acceptance runtime is already running; use --report instead of opening its database twice');
+ const expoRoot=join(config.directory,'admin-expo/dist');
+ if(args.has('--serve')&&args.has('--expo'))await stat(join(expoRoot,'index.html'));
  await mkdir(config.directory,{recursive:true});
  const receiptPath=join(config.directory,'simulated-receipt.png');
  try{await stat(receiptPath);}catch(e:any){
@@ -49,7 +52,9 @@ async function main(){
   }
   await stat(join(config.directory,'admin-ui/dist/index.html'));
   process.chdir(config.directory);
-  app=buildApp(context.repo,config.apiKey,context.orders,config.directory,false,context.accounts,context.chat,{auth:context.auth,service:context.service});
+  const expo=args.has('--expo');
+  app=buildApp(context.repo,config.apiKey,context.orders,config.directory,false,context.accounts,context.chat,{auth:context.auth,service:context.service,allowTelegramWebFrame:expo});
+  if(expo)serveAdminExpo(app,expoRoot,true);
   app.get('/acceptance/report',async()=>({...await acceptanceReport(db),telegram_transport:args.has('--transport')}));
   app.post('/acceptance/stop',async()=>{setTimeout(()=>{void stop();},100);return{stopping:true};});
   await app.listen({host:config.host,port:config.port});

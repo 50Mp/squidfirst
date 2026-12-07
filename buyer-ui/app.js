@@ -161,9 +161,28 @@ async function orderDetail(id,ticket){
   node('p','การชำระเงิน: '+payment,card,'muted');
   const needsNewSlip=order.status==='issue' && !order.payment_verified;
   if(order.status==='awaiting_payment'||needsNewSlip){
-    node('p',needsNewSlip
-      ?order.slip_issue?.customer_message||'กรุณาตรวจสอบและแนบหลักฐานการชำระเงินใหม่'
-      :'สอบถามวิธีชำระเงินกับร้าน เมื่อชำระแล้วจึงแนบหลักฐานด้านล่าง',card);
+    if(needsNewSlip){
+      node('p',order.slip_issue?.customer_message||'กรุณาตรวจสอบและแนบหลักฐานการชำระเงินใหม่',card);
+    }else{
+      const paymentDetails=node('div','',card);
+      const paymentNotice=notice(paymentDetails);
+      paymentNotice.textContent='กำลังโหลดข้อมูลรับเงิน…';
+      void api('/orders/'+encodeURIComponent(id)+'/payment-details').then(({instructions,accounts})=>{
+        if(ticket!==revision)return;
+        paymentNotice.remove();
+        if(instructions)node('p',instructions,paymentDetails);
+        if(accounts.length){
+          node('h3','บัญชีรับโอน',paymentDetails);
+          const list=node('ul','',paymentDetails);
+          for(const account of accounts)node('li',account.bank+' · '+account.name+' · '+account.number,list);
+        }else node('p','สอบถามวิธีชำระเงินกับร้าน เมื่อชำระแล้วจึงแนบหลักฐานด้านล่าง',paymentDetails);
+      }).catch(error=>{
+        if(ticket!==revision)return;
+        paymentNotice.textContent=error.status===409
+          ?'ออเดอร์นี้ไม่พร้อมรับชำระ กรุณาอัปเดตสถานะ'
+          :'ตรวจข้อมูลรับเงินไม่ได้ กรุณาอัปเดตสถานะหรือสอบถามร้านในแชทก่อนชำระ';
+      });
+    }
     link(card,'ถามร้านในแชท','#home',true);
     const form = node('form','',card);
     const file = field(form,'หลักฐานการชำระเงิน',{type:'file',required:true,accept:'image/png,image/jpeg,application/pdf'});

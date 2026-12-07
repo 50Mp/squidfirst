@@ -1,7 +1,7 @@
 // Isolated browser fixture. Never loads .env, never starts Telegram or ingestion workers.
 import {createHmac,randomBytes,randomUUID} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
-import fastifyStatic from '@fastify/static';
+import {serveAdminExpo} from '../../src/admin/static.js';
 import {mkdir} from 'node:fs/promises';
 import {copyPreviewOrders} from './preview-orders.js';
 import {Backups} from '../../src/operations/backup.js';
@@ -63,15 +63,7 @@ process.env.PUBLIC_ORIGIN=origin;
 const app=buildApp(repo,'fake-internal-key',orders,dir,designPreview,accounts,chat,{auth,service,backups});
 if(expoOverview){
  const root=fileURLToPath(new URL('../../admin-expo/dist/',import.meta.url));
- app.register(async preview=>{
-  preview.addHook('onRoute',route=>{route.config={...route.config,adminRoute:true};});
-  preview.register(fastifyStatic,{root,prefix:'/admin-app-expo/',decorateReply:false,setHeaders(res){
-   res.header('Cache-Control','no-store');
-   res.header('X-Content-Type-Options','nosniff');
-   // React Native Web injects styles at runtime. The policy applies only to this loopback preview.
-   res.header('Content-Security-Policy',"default-src 'self'; script-src 'self' https://telegram.org; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'");
-  }});
- });
+ serveAdminExpo(app,root);
 }
 if(designPreview){
  const assets=[['/dev-store/','index.html','text/html'],['/dev-store/shop.js','shop.js','text/javascript'],['/dev-store/shop.css','shop.css','text/css']] as const;

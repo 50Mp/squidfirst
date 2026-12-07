@@ -187,8 +187,10 @@ test('store hub uses the overview tab bar and opens FX and supplier details', as
   await expect(page.getByRole('heading',{name:'อัตราแลกเปลี่ยน (FX Settings)',exact:true})).toBeVisible();
   const activeRate=page.getByRole('complementary',{name:'เรทกำหนดเองที่ใช้งาน'});
   await expect(activeRate).toContainText('22,675.43 LAK');
+  await expect(page.getByText('เปิดใช้งานอยู่ (Active Override)',{exact:true})).toBeVisible();
   await page.getByRole('radio',{name:/LFX อัตโนมัติ/}).check();
   await expect(activeRate).toContainText('22,675.43 LAK');
+  await expect(page.getByText('เปิดใช้งานอยู่ (Active Override)',{exact:true})).toBeHidden();
   await page.getByRole('radio',{name:/กำหนดเอง/}).check();
   const rateHistory=page.getByRole('list',{name:'ประวัติการปรับเรทล่าสุด'});
   await expect(rateHistory.getByRole('listitem').filter({hasText:'ดึงอัตโนมัติ LFX'})).toContainText('Auto');
@@ -197,13 +199,17 @@ test('store hub uses the overview tab bar and opens FX and supplier details', as
   await expect(page.getByRole('region',{name:'ส่วนต่างจากเรท LFX'})).toContainText('+811.55 LAK/USD');
   await expect(activeRate).toContainText('22,675.43 LAK');
   await page.setViewportSize({width:390,height:2286});
+  await expect(navigation).toBeHidden();
+  await expect(page.getByRole('button',{name:'ย้อนกลับ',exact:true}).locator('[data-symbol="arrow_back_ios_new"]')).toBeVisible();
   await expect.poll(()=>page.evaluate(()=>{
    const dock=document.querySelector('.fx-save-dock')!.getBoundingClientRect();
-   const tabs=document.querySelector('.sidebar')!.getBoundingClientRect();
-   return Math.abs(dock.bottom-tabs.top);
+   return Math.abs(dock.bottom-innerHeight);
   })).toBeLessThanOrEqual(2);
   await page.evaluate(()=>document.fonts.ready.then(()=>undefined));
   await page.screenshot({path:'artifacts/expo-a01/e04-manual-rate-390.png',animations:'disabled'});
+  await page.setViewportSize({width:360,height:640});
+  await expect(page.getByRole('button',{name:'บันทึกการตั้งค่า',exact:true})).toBeInViewport();
+  await expect(navigation).toBeHidden();
   await page.getByRole('link',{name:'ดูกิจกรรมการเปลี่ยนเรท'}).click();
   await expect(page.getByRole('heading',{name:'กิจกรรมล่าสุด',exact:true})).toBeVisible();
   await page.getByRole('button',{name:'ย้อนกลับ',exact:true}).click();
@@ -211,6 +217,15 @@ test('store hub uses the overview tab bar and opens FX and supplier details', as
   await page.getByRole('button',{name:'ย้อนกลับ',exact:true}).click();
   await sources.click();
   await expect(page.getByRole('heading',{name:'ร้านต้นทาง',exact:true})).toBeVisible();
+  await expect(page.locator('.stitch-store-hub-topbar .app-monogram')).toHaveText('SQ');
+  await expect(storeTab).toHaveAttribute('aria-current','page');
+  await expect(page.getByRole('button',{name:'รีเฟรชข้อมูล',exact:true})).toBeHidden();
+  await expect(page.getByRole('button',{name:'รีเฟรช',exact:true})).toBeVisible();
+  await expect.poll(()=>navigation.locator('[data-symbol]').evaluateAll(icons=>icons.map(icon=>icon.getAttribute('data-symbol'))))
+    .toEqual(['dashboard','receipt_long','chat','storefront']);
+  await page.setViewportSize({width:390,height:844});
+  await page.evaluate(()=>document.fonts.ready.then(()=>undefined));
+  await page.screenshot({path:'artifacts/expo-a01/e05-suppliers-mobile-390.png',animations:'disabled'});
   await page.getByRole('button',{name:'ย้อนกลับ',exact:true}).click();
   await expect(storeTab).toHaveAttribute('aria-current','page');
 });
@@ -482,5 +497,187 @@ test('G03 distinguishes queued, running, failed and expired backups',async({page
   await page.getByRole('button',{name:/^สำรองข้อมูล/}).click();
   for(const status of ['รอสำรอง','กำลังสำรอง','ไม่สำเร็จ','หมดอายุ']){
     await expect(page.getByText(status,{exact:true})).toHaveCount(1);
+  }
+});
+
+test('buyer checkout, manual payment review, and fulfillment stay in sync',async({page,browser})=>{
+  await page.route('https://telegram.org/js/**',route=>route.fulfill({
+    contentType:'application/javascript',body:`window.Telegram={WebApp:{ready(){},expand(){}}}`,
+  }));
+  await page.goto('/preview?ui=expo-flow');
+  const origin=new URL(page.url()).origin;
+  await page.getByRole('tab',{name:'จัดการร้าน',exact:true}).click();
+  await page.getByRole('button',{name:/^บัญชีรับเงินและการแจ้งเตือน/}).click();
+  const instructions=page.getByLabel('คำแนะนำการชำระเงิน');
+  const number=page.getByLabel('เลขบัญชี',{exact:true});
+  const save=page.getByRole('button',{name:'บันทึกข้อมูลรับเงิน',exact:true});
+  const original={instructions:await instructions.inputValue(),number:await number.inputValue()};
+  const saved=page.getByText('บันทึกเรียบร้อยแล้ว',{exact:true});
+
+  const buyer=await browser.newContext({baseURL:origin,viewport:{width:390,height:844}});
+  try{
+    await instructions.fill('คำแนะนำรับชำระ G04 สำหรับทดสอบ');
+    await number.fill('0000000001');
+    await save.click();
+    await expect(saved).toBeVisible();
+
+    const registration=await buyer.request.post('/auth/register',{headers:{origin},data:{username:'g04_'+randomUUID().slice(0,8),password:randomUUID()}});
+    expect(registration.ok()).toBe(true);
+    const {data}=await (await buyer.request.get('/shop/products')).json();
+    const product=data.find((item:{game_id:string;zone:string})=>item.game_id==='free-fire'&&item.zone==='th');
+    const player=Object.fromEntries(product.required_fields.map((field:string,index:number)=>[field,String(1010101010+index)]));
+    const response=await buyer.request.post('/orders',{headers:{origin,'idempotency-key':randomUUID()},data:{product_id:product.id,expected_price_usd:product.price_usd,player}});
+    expect(response.status()).toBe(201);
+    const {id}=await response.json();
+    const checkout=await buyer.newPage();
+    await checkout.goto('/buyer/#orders/'+id);
+    await expect(checkout.getByRole('heading',{name:'บัญชีรับโอน',exact:true})).toBeVisible();
+    await expect(checkout.getByText('คำแนะนำรับชำระ G04 สำหรับทดสอบ',{exact:true})).toBeVisible();
+    await expect(checkout.getByRole('listitem').filter({hasText:'0000000001'})).toBeVisible();
+    await expect(checkout.getByRole('button',{name:'ส่งหลักฐาน',exact:true})).toBeVisible();
+
+    await number.fill('0000000002');
+    await save.click();
+    await expect(saved).toBeVisible();
+    await checkout.getByRole('button',{name:'อัปเดตสถานะ',exact:true}).click();
+    await expect(checkout.getByRole('listitem').filter({hasText:'0000000002'})).toBeVisible();
+    await expect(checkout.getByText(/0000000001/)).toHaveCount(0);
+
+    const fixture=await buyer.newPage();
+    await fixture.setViewportSize({width:360,height:170});
+    await fixture.setContent('<body style="font:20px sans-serif;padding:16px"><h2>MOCK PAYMENT SLIP</h2><p>Demo only · No money transferred</p></body>');
+    const mockSlip=await fixture.screenshot();
+    await fixture.getByRole('heading').evaluate(heading=>{heading.textContent='MOCK REPLACEMENT SLIP';});
+    const replacementSlip=await fixture.screenshot();
+    await fixture.close();
+    await checkout.getByLabel('หลักฐานการชำระเงิน').setInputFiles({name:'mock-payment-slip.png',mimeType:'image/png',buffer:mockSlip});
+    await checkout.getByRole('button',{name:'ส่งหลักฐาน',exact:true}).click();
+    await expect(checkout.getByText('ร้านได้รับหลักฐานแล้ว กรุณารอตรวจสอบรายการเดิม',{exact:true})).toBeVisible();
+    await expect(checkout.getByRole('heading',{name:'บัญชีรับโอน',exact:true})).toHaveCount(0);
+
+    await page.getByRole('navigation',{name:'เมนูหลัก'}).getByRole('button',{name:'ภาพรวม',exact:true}).click();
+    await page.getByRole('button',{name:'เปิดคิวตรวจสลิป',exact:true}).click();
+    await expect(page.getByLabel('กรองสถานะ')).toHaveValue('payment_review');
+    const orderCard=page.locator('.order-card[data-order-id="'+id+'"]');
+    await orderCard.locator('.order-card-summary').click();
+    const thumbnail=page.getByAltText('สลิปชำระเงินของออเดอร์');
+    await expect(thumbnail).toBeVisible();
+    await thumbnail.click();
+    await expect(page.getByRole('dialog',{name:'สลิปชำระเงินขนาดเต็ม'})).toBeVisible();
+    const detailUrl='/admin/v1/orders/'+id;
+    const detail=await (await page.request.get(detailUrl)).json();
+    expect(detail).toMatchObject({status:'payment_review',payment_verified:false,receipts:[{mime:'image/png'}]});
+    const stored=await page.request.get(detail.receipts[0].url);
+    expect(stored.ok()).toBe(true);
+    expect(await stored.body()).toEqual(mockSlip);
+
+    await page.getByRole('button',{name:'ปิดสลิป',exact:true}).click();
+    await page.getByRole('button',{name:'พบปัญหา',exact:true}).click();
+    const issueSheet=page.getByRole('dialog',{name:'แจ้งปัญหาสลิป'});
+    const message=issueSheet.getByLabel('ข้อความแจ้งเตือนลูกค้า');
+    const requestReplacement=issueSheet.getByRole('button',{name:'ขอส่งสลิปใหม่',exact:true});
+    for(const [label,preset] of [
+      [ 'ภาพไม่ชัด', 'ภาพสลิปที่แนบมาไม่ชัดเจน' ],
+      [ 'สลิปซ้ำ', 'สลิปการโอนนี้เคยถูกใช้งานไปแล้ว' ],
+      [ 'บัญชีผู้รับไม่ตรง', 'กรุณาตรวจสอบบัญชีผู้รับ' ],
+      [ 'ยอดไม่ตรง', 'ยอดโอนไม่ตรงกับยอดคำสั่งซื้อ' ],
+    ]){
+      await issueSheet.getByRole('radio',{name:new RegExp(label)}).check();
+      await expect(message).toHaveValue(new RegExp('^'+preset));
+      await expect(requestReplacement).toBeEnabled();
+    }
+    await issueSheet.getByRole('radio',{name:/อื่น ๆ/}).check();
+    await expect(message).toHaveValue('');
+    await expect(requestReplacement).toBeDisabled();
+    await issueSheet.getByRole('button',{name:'ยกเลิก',exact:true}).click();
+    await expect(issueSheet).toBeHidden();
+    expect((await (await page.request.get(detailUrl)).json()).status).toBe('payment_review');
+
+    await page.getByRole('button',{name:'พบปัญหา',exact:true}).click();
+    const publicNotice='รูปสลิปอ่านเวลาโอนไม่ได้ กรุณาส่งรูปใหม่';
+    const privateNote='ทดสอบบันทึกภายในสำหรับแอดมิน';
+    await issueSheet.getByRole('radio',{name:/ภาพไม่ชัด/}).check();
+    await message.fill(publicNotice);
+    await issueSheet.getByLabel(/บันทึกภายใน/).fill(privateNote);
+    await requestReplacement.click();
+    await expect(issueSheet).toBeHidden();
+    await expect(page.locator('.slip-issue-summary')).toContainText(publicNotice);
+    const flagged=await (await page.request.get(detailUrl)).json();
+    expect(flagged).toMatchObject({status:'issue',payment_verified:false,slip_issue:{reason:'blurry_slip',customer_message:publicNotice}});
+    expect(flagged.messages).toContainEqual(expect.objectContaining({visibility:'internal',text:privateNote}));
+
+    await checkout.getByRole('button',{name:'อัปเดตสถานะ',exact:true}).click();
+    await expect(checkout.getByText('สถานะออเดอร์: พบปัญหา',{exact:true})).toBeVisible();
+    await expect(checkout.getByText(publicNotice,{exact:true})).toBeVisible();
+    await expect(checkout.getByText(privateNote,{exact:true})).toHaveCount(0);
+    const chat=await (await buyer.request.get('/chat')).json();
+    expect(chat.messages).toContainEqual(expect.objectContaining({text:publicNotice}));
+    expect(JSON.stringify(chat)).not.toContain(privateNote);
+
+    await page.getByRole('button',{name:'ย้อนกลับ',exact:true}).click();
+    await expect(page.getByLabel('กรองสถานะ')).toHaveValue('payment_review');
+    await expect(orderCard).toHaveCount(0);
+
+    await checkout.getByLabel('หลักฐานการชำระเงิน').setInputFiles({name:'mock-replacement-slip.png',mimeType:'image/png',buffer:replacementSlip});
+    await checkout.getByRole('button',{name:'ส่งหลักฐาน',exact:true}).click();
+    await expect(checkout.getByText('ร้านได้รับหลักฐานแล้ว กรุณารอตรวจสอบรายการเดิม',{exact:true})).toBeVisible();
+    await expect(checkout.getByText(publicNotice,{exact:true})).toHaveCount(0);
+
+    await page.getByRole('navigation',{name:'เมนูหลัก'}).getByRole('button',{name:'ภาพรวม',exact:true}).click();
+    await page.getByRole('button',{name:'เปิดคิวตรวจสลิป',exact:true}).click();
+    await expect(page.getByLabel('กรองสถานะ')).toHaveValue('payment_review');
+    await orderCard.locator('.order-card-summary').click();
+    const resubmitted=await (await page.request.get(detailUrl)).json();
+    expect(resubmitted).toMatchObject({status:'payment_review',payment_verified:false,slip_issue:null});
+    expect(resubmitted.receipts).toHaveLength(2);
+    expect(resubmitted.receipts[1].url).toBe(detail.receipts[0].url);
+    const replacement=await page.request.get(resubmitted.receipts[0].url);
+    expect(replacement.ok()).toBe(true);
+    expect(await replacement.body()).toEqual(replacementSlip);
+    await expect(thumbnail).toHaveCount(2);
+    await thumbnail.first().click();
+    await expect(page.getByRole('dialog',{name:'สลิปชำระเงินขนาดเต็ม'})).toBeVisible();
+    await page.getByRole('button',{name:'ปิดสลิป',exact:true}).click();
+    await page.getByRole('button',{name:'ยืนยันรับเงินแล้ว',exact:true}).click();
+    await expect(page.getByRole('button',{name:'รับงาน',exact:true})).toBeVisible();
+    const verified=await (await page.request.get(detailUrl)).json();
+    expect(verified).toMatchObject({status:'paid',payment_verified:true});
+    expect(verified.details.price_usd).toBe(detail.details.price_usd);
+    await page.getByRole('button',{name:'ย้อนกลับ',exact:true}).click();
+    await expect(page.getByLabel('กรองสถานะ')).toHaveValue('payment_review');
+    await expect(orderCard).toHaveCount(0);
+
+    await checkout.getByRole('button',{name:'อัปเดตสถานะ',exact:true}).click();
+    await expect(checkout.getByText('สถานะออเดอร์: ชำระแล้ว',{exact:true})).toBeVisible();
+    await expect(checkout.getByText('การชำระเงิน: ยืนยันแล้ว',{exact:true})).toBeVisible();
+    await expect(checkout.getByRole('button',{name:'ส่งหลักฐาน',exact:true})).toHaveCount(0);
+
+    await page.getByLabel('กรองสถานะ').selectOption('paid');
+    await orderCard.locator('.order-card-summary').click();
+    for(const [action,status,buyerStatus] of [
+      ['รับงาน','accepted','รับรายการแล้ว'],
+      ['เริ่มเติม','processing','กำลังเติม'],
+      ['เติมสำเร็จ','completed','ส่งมอบสำเร็จ'],
+    ]){
+      const button=page.getByRole('button',{name:action,exact:true});
+      if(status==='completed'){
+        const confirmation=page.waitForEvent('dialog').then(dialog=>dialog.accept());
+        await Promise.all([button.click(),confirmation]);
+      }else await button.click();
+      await expect.poll(async()=>(await (await page.request.get(detailUrl)).json()).status).toBe(status);
+      await checkout.getByRole('button',{name:'อัปเดตสถานะ',exact:true}).click();
+      await expect(checkout.getByText('สถานะออเดอร์: '+buyerStatus,{exact:true})).toBeVisible();
+    }
+    const done=await (await page.request.get(detailUrl)).json();
+    expect(done).toMatchObject({status:'completed',payment_verified:true,details:{price_usd:detail.details.price_usd}});
+  }finally{
+    await buyer.close();
+    await page.goto('/admin-app/?design_preview=1&ui=expo-flow#/store/settings');
+    await instructions.fill(original.instructions);
+    await number.fill(original.number);
+    if(await save.isEnabled()){
+      await save.click();
+      await expect(saved).toBeVisible();
+    }
   }
 });

@@ -20,6 +20,20 @@ node --import tsx scripts/run-telegram-acceptance.ts --report --reuse-existing-b
 
 The default server starts expiry maintenance with Telegram transport off. Preparation is idempotent and refuses to open its database again while that runtime is listening. Two UUID orders are prepared: one awaiting manual review of a visibly simulated receipt, and one awaiting payment with its real creation timestamp. No real money or provider purchase is involved.
 
+## Expo Web acceptance
+
+Build Expo and Vite into the isolated acceptance directory. Vite continues to serve the existing order and chat pages linked by the Expo overview.
+
+```powershell
+npm run build:admin -- --outDir ../data/telegram-acceptance/admin-ui/dist
+npm run build --prefix admin-expo -- --output-dir ../data/telegram-acceptance/admin-expo/dist
+node --import tsx scripts/run-telegram-acceptance.ts --serve --reuse-existing-bot --expo
+```
+
+The optional `--expo` flag serves `/admin-app-expo/` and its exported assets on loopback port 3200. It uses the same owner-only session API and leaves Telegram transport off by default. The Cloudflare ingress for `admin-test.cffirst.com` must also allow `^/admin-app-expo/.*$` to the same origin before this URL can open from Telegram. Preserve the fallback for other paths and keep the test URL separate from the live bot menu until an owner test window is arranged.
+
+2026-11-30 verification: the test hostname now routes `/admin-app-expo/` to port 3200. Both app documents, Expo JavaScript, CSS and fonts returned 200 over HTTPS. Anonymous `/admin/v1/me` returned 401; `/preview`, `/shop/products` and `/acceptance/report` returned 404. Automated acceptance passed 5/5 and Playwright Expo passed 20/20. The physical iPhone launch is pending. The acceptance process has Telegram transport off.
+
 ## Controlled bot cutover — approval still pending
 
 Automatic approval review rejected the initial `--transport` launch because reusing a live bot can compete with production updates or send messages. Do not bypass the rejection. Obtain explicit approval for a test window, temporary pause of the previous receiver, owner-only test menu URL, and restoration afterward before retrying.

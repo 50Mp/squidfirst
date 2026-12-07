@@ -10,6 +10,7 @@ import {recordAdminChatMessage} from './chat-message-record.js';
 export class OrderError extends Error { constructor(public statusCode:number,message:string){super(message);} }
 const hash=(text:string)=>createHash('sha256').update(text).digest('hex');
 const requireToken=(token:string)=>{if(!/^[A-Za-z0-9_-]{43,128}$/.test(token))throw new OrderError(401,'Invalid order access token');};
+const paymentWindowMinutes=15;
 export type PublishInput={name:string;game_id:string;zone:string;offer_ids:string[];markup_bps:number};
 export type QuoteOverride={markup_bps:number;use_default_markup:boolean;strategy:'auto_cheapest'|'fixed_offer';fixed_offer_id?:string|null;offer_ids?:string[]};
 export type TelegramOrderCard={chat_id:string;topic_id:string|null;message_id:string;media_kind:'text'|'photo'|'document';receipt_id:string|null};
@@ -151,6 +152,23 @@ export class OrderService {
   const receipts=(await this.db.query('SELECT id,mime,size,created_at FROM order_receipts WHERE order_id=$1 ORDER BY created_at',[id])).rows;
   return{id:order.id,status:order.status,payment_verified:order.payment_verified,slip_issue:order.status==='issue'?order.slip_issue??null:null,details:order.public_snapshot,created_at:order.created_at,...(this.accounts?{}:{messages}),receipts};
  }
+ async paymentDetails(id:string,token:string){
+  if(!this.accounts)throw new OrderError(401,'Customer account required');
+  const order=await this.owned(this.db,id,token);
+  const row=(await this.db.query(`SELECT settings.value FROM orders o
+   LEFT JOIN operational_settings settings ON settings.id='payments'
+   WHERE o.id=$1 AND o.customer_id=$2 AND o.status='awaiting_payment' AND o.payment_verified=FALSE
+   AND o.created_at>NOW()-($3::int*INTERVAL '1 minute')`,[id,order.customer_id,paymentWindowMinutes])).rows[0];
+  if(!row)throw new OrderError(409,'Order is no longer awaiting payment');
+  const instructions=typeof row.value?.instructions==='string'?row.value.instructions.trim():'';
+  const accounts:{bank:string;name:string;number:string}[]=[];
+  if(Array.isArray(row.value?.accounts))for(const account of row.value.accounts){
+   if(typeof account?.bank!=='string'||typeof account.name!=='string'||typeof account.number!=='string')continue;
+   const bank=account.bank.trim(),name=account.name.trim(),number=account.number.trim();
+   if(bank&&name&&number)accounts.push({bank,name,number});
+  }
+  return {instructions,accounts};
+ }
  async message(id:string,token:string,text:string){
   if(!text.trim()||text.length>2000)throw new OrderError(400,'Message must be 1–2000 characters');
   await this.db.transaction(async tx=>{await this.owned(tx,id,token,true);
@@ -171,9 +189,9 @@ export class OrderService {
   return this.db.transaction(async tx=>{
    const expired=(await tx.query(
     `SELECT id FROM orders
-     WHERE status='awaiting_payment' AND created_at<=$1::timestamptz-INTERVAL '15 minutes'
+     WHERE status='awaiting_payment' AND created_at<=$1::timestamptz-($2::int*INTERVAL '1 minute')
      ORDER BY created_at,id FOR UPDATE SKIP LOCKED`,
-    [now.toISOString()],
+    [now.toISOString(),paymentWindowMinutes],
    )).rows as {id:string}[];
    for(const {id} of expired){
     await tx.query("UPDATE orders SET status='cancelled',revision=revision+1 WHERE id=$1",[id]);

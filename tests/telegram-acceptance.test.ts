@@ -1,12 +1,48 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,readFile,writeFile} from 'node:fs/promises';
+import {mkdtemp,readFile,rm,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import Fastify from 'fastify';
 import {openDatabase} from '../src/database.js';
+import {buildApp} from '../src/app.js';
+import * as adminStatic from '../src/admin/static.js';
 import {buildAcceptanceConfig,prepareAcceptance,acceptanceReport} from '../scripts/lib/telegram-acceptance.js';
 
 const source={TELEGRAM_API_TOKEN_BOT:'123:isolated-test',TELEGRAM_ADMIN_CHAT_ID:'123',TELEGRAM_ADMIN_USER_ID:'123',DATABASE_URL:'postgres://production.invalid/live',API_KEY:'production-secret',AUTO_SYNC:'true'};
+test('acceptance can serve an Expo export without granting API access',async()=>{
+ const root=await mkdtemp(join(tmpdir(),'squid-expo-uat-'));
+ const db=await openDatabase('memory:');
+ let app:ReturnType<typeof buildApp>|undefined;
+ try{
+  await writeFile(join(root,'index.html'),'<!doctype html><script src="/admin-app-expo/main.js"></script>');
+  await writeFile(join(root,'main.js'),'console.log("test export");');
+  const config=buildAcceptanceConfig(root,source,true);
+  const context=await prepareAcceptance(db,config,JSON.parse(await readFile(new URL('../jorjee-game-packages.json',import.meta.url),'utf8')).games,{path:join(root,'simulated.png'),size:1});
+  const normal=Fastify();
+  try{
+   adminStatic.adminStatic(normal,root);
+   assert.match(String((await normal.inject('/admin-app/')).headers['content-security-policy']),/frame-ancestors 'none'/);
+  }
+  finally{await normal.close();}
+  const staged=Fastify();
+  try{
+   adminStatic.adminStatic(staged,root,true);
+   assert.match(String((await staged.inject('/admin-app/')).headers['content-security-policy']),/frame-ancestors https:\/\/web\.telegram\.org$/);
+  }finally{await staged.close();}
+  app=buildApp(context.repo,config.apiKey,context.orders,root,false,context.accounts,context.chat,{auth:context.auth,service:context.service});
+  adminStatic.serveAdminExpo(app,root,true);
+  const document=await app.inject('/admin-app-expo/');
+  assert.equal(document.statusCode,200);
+  assert.match(document.body,/\/admin-app-expo\/main\.js/);
+  assert.match(String(document.headers['content-security-policy']),/script-src 'self' https:\/\/telegram\.org/);
+  assert.match(String(document.headers['content-security-policy']),/frame-ancestors https:\/\/web\.telegram\.org$/);
+  assert.equal(document.headers['cache-control'],'no-store');
+  assert.equal((await app.inject('/admin-app-expo/main.js')).statusCode,200);
+  assert.equal((await app.inject('/admin/v1/me')).statusCode,401);
+  assert.equal((await app.inject('/sources')).statusCode,401);
+ }finally{await app?.close();await db.close();await rm(root,{recursive:true,force:true});}
+});
 test('Telegram acceptance requires explicit existing-bot reuse and pins isolated storage/origin',()=>{
  assert.throws(()=>buildAcceptanceConfig(process.cwd(),source,false),/explicit/i);
  const config=buildAcceptanceConfig(process.cwd(),source,true);

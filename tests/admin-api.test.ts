@@ -176,5 +176,31 @@ test('admin API has its own owner session, CSRF and safe order DTOs',async()=>{
   const returned=(await app.inject({url:'/orders/'+issueOrder,headers:buyerHeaders})).json();
   assert.equal(returned.status,'payment_review');
   assert.equal(returned.slip_issue,null);
+  for(const reason of ['amount_mismatch','duplicate_slip','wrong_account','other']){
+   const orderId=`slip-issue-${reason}`;
+   const orderUrl=`/orders/${orderId}`;
+   const actionsUrl=`/admin/v1${orderUrl}/actions`;
+   const customerMessage=`กรุณาส่งหลักฐานใหม่ (${reason})`;
+   await db.query("INSERT INTO orders(id,token_hash,request_key,request_hash,status,public_snapshot,internal_snapshot,customer_id) VALUES($1,'unused',$1,'unused','payment_review','{}','{}',$2)",[orderId,user.user.id]);
+   const action={action:'issue',expected_revision:1,idempotency_key:`slip-issue-action-${reason}`,slip_issue:{reason,customer_message:customerMessage}};
+   if(reason==='other'){
+    const invalid=await app.inject({url:actionsUrl,method:'POST',headers,payload:{...action,slip_issue:{reason,customer_message:'   '}}});
+    assert.equal(invalid.statusCode,400,invalid.body);
+    assert.equal(invalid.json().error,'Invalid slip issue');
+   }
+   const reported=await app.inject({url:actionsUrl,method:'POST',headers,payload:action});
+   assert.equal(reported.statusCode,200,reported.body);
+   const flagged=(await app.inject({url:orderUrl,headers:buyerHeaders})).json();
+   assert.equal(flagged.status,'issue');
+   assert.equal(flagged.payment_verified,false);
+   assert.deepEqual(flagged.slip_issue,{reason,customer_message:customerMessage});
+
+   const replacement=await app.inject({url:orderUrl+'/receipts',method:'POST',headers:{...buyerHeaders,'content-type':'image/png'},payload:bytes,remoteAddress:'127.0.0.2'});
+   assert.equal(replacement.statusCode,201,replacement.body);
+   const review=(await app.inject({url:orderUrl,headers:buyerHeaders})).json();
+   assert.equal(review.status,'payment_review');
+   assert.equal(review.payment_verified,false);
+   assert.equal(review.slip_issue,null);
+  }
  }finally{if(app)await app.close();await db.close();await rm(fileRoot,{recursive:true,force:true});}
 });

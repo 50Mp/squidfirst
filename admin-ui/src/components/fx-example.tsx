@@ -20,7 +20,11 @@ export function FxExample({rate,referenceRate,disabled=false}:Readonly<FxExample
    <div className="fx-example-values">
     <div><output role="status" aria-label="ผลคำนวณตัวอย่าง">{result?result+' LAK':'กรอกจำนวนและเรทที่ถูกต้อง'}</output><small>คำนวณจากเรทที่เลือก</small></div>
     <span aria-hidden="true">=</span>
-    <label className="field"><span>จำนวน USD</span><input inputMode="decimal" value={amount} onChange={e=>setAmount(e.target.value)} disabled={disabled}/></label>
+    <label className="field">
+     <span className="fx-usd-label">จำนวน USD</span>
+     <span className="fx-usd-amount"><span className="fx-usd-currency" aria-hidden="true">$</span><span className="fx-usd-number" data-amount={amount}><input aria-label="จำนวน USD" inputMode="decimal" value={amount} onChange={e=>setAmount(e.target.value)} disabled={disabled}/></span><span className="fx-usd-currency fx-usd-unit" aria-hidden="true">USD</span></span>
+     <small className="fx-usd-caption" aria-hidden="true">ยอดตั้งต้นทดสอบ</small>
+    </label>
    </div>
    {comparison&&<section className="fx-example-comparison" aria-label="ส่วนต่างจากเรท LFX">
     <div><span>เทียบเรท LFX ล่าสุดที่บันทึก ({comparison.reference})</span><strong>{comparison.difference} LAK/USD</strong></div>

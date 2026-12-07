@@ -5,7 +5,7 @@ import type {AdminService} from './service.js';
 import {OrderError,slipIssueReasons,type SlipIssueInput} from '../orders.js';
 import {chatAttachmentSchema,chatMessageBodyLimit,sendChatAttachment,type ChatAttachmentInput} from '../chat-attachment.js';
 import type {SyncJobs} from '../operations/jobs.js';import type {Backups} from '../operations/backup.js';
-export type AdminContext={auth:AdminAuth;service:AdminService;jobs?:SyncJobs;backups?:Backups};
+export type AdminContext={auth:AdminAuth;service:AdminService;jobs?:SyncJobs;backups?:Backups;allowTelegramWebFrame?:boolean};
 declare module 'fastify'{interface FastifyContextConfig{adminRoute?:boolean}}
 const cookieToken=(req:FastifyRequest)=>{const match=/(?:^|;\s*)squid_admin_session=([A-Za-z0-9_-]+)/.exec(req.headers.cookie??'');return match?.[1]??'';};
 export function adminRoutes(app:FastifyInstance,context:AdminContext){

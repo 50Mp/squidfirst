@@ -302,6 +302,12 @@
 }
 .stitch-symbol::before { content:attr(data-symbol); }
 .stitch-symbol[data-symbol="attach_file"] { font-family:"Stitch Attach File"; }
+@font-face {
+ font-family:"Stitch Calendar";
+ src:url("./fonts/stitch-calendar-today.woff2?no-inline") format("woff2");
+ font-display:block;
+}
+.stitch-symbol[data-symbol="calendar_today"] { font-family:"Stitch Calendar"; }
 .stitch-symbol[data-size="12"] { font-size:12px; }
 .stitch-symbol[data-size="14"] { font-size:14px; }
 .stitch-symbol[data-size="15"] { font-size:15px; }
@@ -346,6 +352,9 @@
 }
 .stitch-fx .mode-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
 .stitch-fx .mode-options label.selected { background:var(--sf-primary-soft); color:var(--sf-primary-pressed); }
+.fx-mode-copy { min-width:0; flex:1; }
+.fx-mode-label { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:4px; }
+.fx-option-tag,.fx-override-badge { display:none; }
 .fx-toolbar,.fx-card-heading,.fx-facts > div { display:flex; justify-content:space-between; align-items:center; gap:8px; }
 .fx-toolbar { margin-block-end:12px; }
 .fx-toolbar > span,.fx-card-heading h2,.fx-facts dt { display:flex; align-items:center; gap:6px; }
@@ -389,7 +398,8 @@
 .fx-example-values small,.fx-quick-amounts small { color:#1d4ed8; font-size:11px; line-height:16px; }
 .stitch-fx .fx-example-values output { margin:0; color:#004ac6; font-size:22px; line-height:1.15; }
 .stitch-fx .fx-example-values .field { margin:0; min-width:0; }
-.fx-example-values .field > span { color:#1d4ed8; font-size:11px; }
+.fx-example-values .fx-usd-label { color:#1d4ed8; font-size:11px; }
+.fx-usd-caption,.fx-usd-currency { display:none; }
 .fx-example-values input { width:100%; text-align:end; }
 .fx-example-comparison { display:grid; gap:4px; margin-block-start:8px; padding-block-start:8px; border-block-start:1px solid #e2e8f0; color:#434655; font-size:12px; line-height:16px; }
 .fx-example-comparison > div { display:flex; align-items:center; justify-content:space-between; gap:8px; }
@@ -412,19 +422,43 @@
  .fx-scope-notice .stitch-symbol { font-family:"Stitch Suppliers"; color:#943700; }
  .store-detail-shell .stitch-fx .page-heading { margin-block-end:4px; border-block-end:0; }
  .stitch-fx .page-heading .back-link { color:#004ac6; }
- .store-detail-shell .stitch-fx .page-heading > div { gap:24px; }
+ .store-detail-shell .stitch-fx .page-heading > div { gap:16px; }
+ .store-detail-shell .stitch-fx .page-heading .back-link { width:44px; }
  .stitch-fx .fx-toolbar .secondary { border:0; border-radius:8px; background:#eceef0; color:#004ac6; }
  .stitch-fx .rate-display { background:linear-gradient(to bottom right,#f2f4f6,#eceef0); }
  .stitch-fx .rate-display strong { color:#191c1e; font-weight:800; line-height:1.18; }
- .stitch-fx .mode-options label { padding:12px; border-radius:8px; }
+ .stitch-fx .panel:has(.mode-options) { padding:6px; }
+ .stitch-fx .panel:has(.mode-options) > .panel-heading { margin:4px 8px; }
+ .stitch-fx .mode-options { gap:6px; margin-block-end:0; }
+ .stitch-fx .mode-options label { align-items:flex-start; padding:12px; border-radius:8px; background:var(--sf-surface); }
+ .fx-option-tag { display:inline-block; padding:2px 8px; border-radius:6px; color:#1d4ed8; background:#eceef0; font-size:11px; line-height:16px; }
+ .fx-option-active { background:var(--sf-primary-soft); font-weight:700; }
  .stitch-fx .mode-options label.selected { background:#eceef0; color:#004ac6; box-shadow:0 0 0 1px rgb(0 74 198 / 20%); }
  .stitch-fx .mode-options label.selected strong { color:inherit; }
+ .fx-edit-icon { display:grid; flex:none; place-items:center; width:28px; height:28px; border-radius:8px; background:var(--sf-primary); }
+ .fx-edit-heading .fx-edit-icon .stitch-symbol { color:#fff; }
+ .fx-edit-heading .fx-override-badge { display:inline-flex; align-items:center; gap:4px; max-width:54%; font-weight:700; }
+ .fx-override-badge::before { content:""; width:6px; height:6px; border-radius:50%; flex:none; background:var(--sf-primary); }
+ .stitch-fx .fx-rate-input input { min-height:44px; border-radius:8px; background:#fff; font-weight:700; }
+ .stitch-fx .fx-rate-input > span { color:var(--sf-primary); font-weight:700; }
+ .fx-example-values { align-items:start; }
+ .fx-example-values > span { margin-block-start:3px; }
+ .fx-example-values .fx-usd-label { display:none; }
+ .fx-example-values .fx-usd-amount { display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:baseline; color:#191c1e; font-size:22px; font-weight:700; line-height:1.15; }
+ .fx-example-values .fx-usd-currency { display:block; }
+ .fx-example-values .fx-usd-unit { flex:0 0 100%; text-align:end; }
+ .fx-example-values .fx-usd-caption { display:block; text-align:end; }
+ .fx-example-values .fx-usd-number { position:relative; display:block; min-width:2ch; max-width:calc(100% - 1.5ch); }
+ .fx-example-values .fx-usd-number::before { content:attr(data-amount); visibility:hidden; white-space:pre; }
+ .stitch-fx .fx-example-values input { position:absolute; inset:0; min-width:0; min-height:0; padding:0; color:inherit; background:#fff; border:0; border-radius:4px; font:inherit; }
  .stitch-fx .fx-editor-actions > .secondary { width:100%; }
  .stitch-fx .fx-inline-save { display:none; }
  .stitch-fx .fx-editor-actions:not(:has(.secondary)) { display:none; }
+ .fx-detail-shell > .sidebar { display:none; }
+ .fx-detail-shell > .main-wrap { padding-block-end:0; }
  .store-detail-shell main:has(> .stitch-fx) { padding-block-end:0; }
- .stitch-fx:has(.fx-save-dock) { display:flex; flex-direction:column; min-height:calc(100dvh - var(--sf-tab-bar) - var(--sf-safe-bottom)); }
- .fx-save-dock { position:sticky; z-index:4; inset-block-end:calc(var(--sf-tab-bar) + var(--sf-safe-bottom)); display:grid; grid-template-columns:1fr 2fr; gap:10px; margin-block-start:auto; padding:8px 0; background:var(--sf-canvas); box-shadow:0 -4px 16px rgb(0 0 0 / 5%); }
+ .stitch-fx:has(.fx-save-dock) { display:flex; flex-direction:column; min-height:100dvh; }
+ .fx-save-dock { position:sticky; z-index:4; inset-block-end:0; display:grid; grid-template-columns:1fr 2fr; gap:10px; margin-block-start:auto; padding:8px 0 calc(8px + var(--sf-safe-bottom)); background:var(--sf-canvas); box-shadow:0 -4px 16px rgb(0 0 0 / 5%); }
  .fx-save-dock :is(.primary,.secondary) { display:flex; align-items:center; justify-content:center; gap:6px; min-height:48px; border:0; border-radius:8px; }
  .fx-save-dock .secondary { color:#191c1e; background:white; }
 }
@@ -766,7 +800,7 @@
  .stitch-overview > .page-heading { position:absolute; width:1px; height:1px; padding:0; margin:0; overflow:hidden; clip-path:inset(50%); }
  .stitch-store > .page-heading { margin-bottom:12px; }
  .app-shell:has(.stitch-store) main { padding-block-start:0; }
- .app-shell:has(.stitch-store) .topbar .connection:not(.design-preview-label),.app-shell:has(.stitch-store) .topbar .icon-button { display:none; }
+ .app-shell:has(.stitch-store,.source-settings) .stitch-store-hub-topbar :is(.connection:not(.design-preview-label),.icon-button) { display:none; }
  .order-mode .main-wrap > main { padding-top:16px; }
  .order-mode .topbar .connection:not(.design-preview-label),.order-mode .topbar .icon-button { display:none; }
  .stitch-orders .page-heading { margin-bottom:16px; }
