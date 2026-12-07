@@ -77,3 +77,4 @@ Save the configured owner's original chat menu before changing it to `https://ad
 - เจ้าของร้านยืนยันว่ากดขอให้ส่งสลิปใหม่บน iPhone สำหรับออเดอร์ `#86cd6e6835` ระบบบันทึก `order.issue` จาก Mini App และเปลี่ยนสถานะเป็น `issue` ที่ revision 5
 - Buyer Flutter Web บน loopback เห็นเหตุผล “ภาพไม่ชัด” และส่งไฟล์จำลอง `6db6c31b-b197-42da-8540-22a152739154` เข้ารายการเดิม ตรวจแล้วว่าไฟล์ที่ดาวน์โหลดตรงกับที่ส่ง และสถานะกลับเป็น `payment_review` โดยยังไม่ยืนยันชำระเงิน
 - เจ้าของร้านยืนยันว่าเปิดสลิปใบล่าสุดบน iPhone แล้วเห็นข้อความ “TEST ONLY - REPLACEMENT SLIP” ผ่านการตรวจโฟลว์ตีกลับและเปิดสลิปใหม่ใน Telegram บน iPhone โดยใช้ Buyer Flutter Web บน loopback เป็นฝั่งส่งหลักฐาน
+- ข้ามการทดสอบบน Android จริงในรอบนี้ตามที่เจ้าของร้านกำหนด ผลตรวจบน iPhone ใช้ปิดเคสโฟลว์นี้ ส่วน Android บันทึกสถานะเป็น “ข้ามการตรวจเครื่องจริง”
