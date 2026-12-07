@@ -187,13 +187,27 @@ export class OrderService {
    await tx.query(`INSERT INTO order_messages(order_id,sender,visibility,text) VALUES($1,'customer','public',$2)`,[id,text.trim()]);
   });return{accepted:true};
  }
- async receipt(id:string,token:string,file:{id:string;path:string;mime:string;size:number}){
-  await this.db.transaction(async tx=>{const order=await this.owned(tx,id,token,true);
+ async receipt(id:string,token:string,file:{id:string;path:string;mime:string;size:number},receivedAt=new Date()){
+  const expired=await this.db.transaction(async tx=>{const order=await this.owned(tx,id,token,true);
    if(!['awaiting_payment','payment_review','issue'].includes(order.status)||order.payment_verified)throw new OrderError(409,'Receipt not accepted in current status');
+   if(order.status==='awaiting_payment'&&new Date(order.created_at).getTime()<=receivedAt.getTime()-paymentWindowMinutes*60_000){
+    await this.cancelExpiredPayment(tx,id);
+    return true;
+   }
    if((await tx.query('SELECT COUNT(*)::INTEGER AS n FROM order_receipts WHERE order_id=$1',[id])).rows[0].n>=5)throw new OrderError(429,'Receipt limit reached');
    await tx.query('INSERT INTO order_receipts(id,order_id,path,mime,size) VALUES($1,$2,$3,$4,$5)',[file.id,id,file.path,file.mime,file.size]);
    await tx.query("UPDATE orders SET status='payment_review',revision=revision+1,slip_issue=NULL WHERE id=$1",[id]);
-  });return{accepted:true};
+   return false;
+  });
+  if(expired)throw new OrderError(409,'Order is no longer awaiting payment','payment_expired');
+  return{accepted:true};
+ }
+ private async cancelExpiredPayment(tx:SQL,id:string){
+  await tx.query("UPDATE orders SET status='cancelled',revision=revision+1 WHERE id=$1",[id]);
+  await tx.query(
+   `INSERT INTO order_messages(order_id,sender,visibility,text) VALUES($1,'system','internal','Order status: cancelled')`,
+   [id],
+  );
  }
  async expireAwaitingPayment(now=new Date()):Promise<string[]>{
   return this.db.transaction(async tx=>{
@@ -203,13 +217,7 @@ export class OrderService {
      ORDER BY created_at,id FOR UPDATE SKIP LOCKED`,
     [now.toISOString(),paymentWindowMinutes],
    )).rows as {id:string}[];
-   for(const {id} of expired){
-    await tx.query("UPDATE orders SET status='cancelled',revision=revision+1 WHERE id=$1",[id]);
-    await tx.query(
-     `INSERT INTO order_messages(order_id,sender,visibility,text) VALUES($1,'system','internal','Order status: cancelled')`,
-     [id],
-    );
-   }
+   for(const {id} of expired)await this.cancelExpiredPayment(tx,id);
    return expired.map(({id})=>id);
   });
  }

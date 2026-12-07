@@ -52,11 +52,31 @@ test('payment expiry keeps 14:59 orders and cancels orders at exactly 15:00', as
 test('receipt accepted before expiry prevents cancellation', async () => {
  const { db, service } = await setup();
  try {
-  await insertOrder(db, 'receipt-first', 'awaiting_payment', '2026-11-24T09:40:00.000Z');
+  await insertOrder(db, 'receipt-first', 'awaiting_payment', '2026-11-24T09:45:00.000Z');
 
-  await service.receipt('receipt-first', token, { id: 'receipt-1', path: 'private/receipt.png', mime: 'image/png', size: 10 });
+  const beforeExpiry = new Date(now.getTime() - 1);
+  await service.receipt('receipt-first', token, { id: 'receipt-1', path: 'private/receipt.png', mime: 'image/png', size: 10 }, beforeExpiry);
   assert.deepEqual(await service.expireAwaitingPayment(now), []);
   assert.equal((await db.query("SELECT status FROM orders WHERE id='receipt-first'")).rows[0].status, 'payment_review');
+ } finally {
+  await db.close();
+ }
+});
+
+test('receipt at the expiry boundary cancels an order before maintenance runs', async () => {
+ const { db, service } = await setup();
+ try {
+  await insertOrder(db, 'late-receipt', 'awaiting_payment', '2026-11-24T09:45:00.000Z');
+  await assert.rejects(
+   service.receipt('late-receipt', token, { id: 'late', path: 'private/late.png', mime: 'image/png', size: 10 }, now),
+   {statusCode:409,code:'payment_expired'},
+  );
+  const order = await service.read('late-receipt', token);
+  assert.equal(order.status, 'cancelled');
+  assert.equal(order.payment_verified, false);
+  assert.deepEqual(order.receipts, []);
+  assert.deepEqual(await service.expireAwaitingPayment(now), []);
+  assert.deepEqual((await db.query("SELECT text FROM order_messages WHERE order_id='late-receipt'")).rows, [{text:'Order status: cancelled'}]);
  } finally {
   await db.close();
  }
