@@ -71,6 +71,7 @@ export class AdminService{
   const {rows}=await this.db.query(`WITH matching AS (
    SELECT a.id,a.username,NULLIF(LEFT(BTRIM(a.display_name),100),'') AS display_name,a.disabled,a.created_at,r.id AS room_id,r.topic_state,
    (SELECT COUNT(*)::int FROM orders o WHERE o.customer_id=a.id) AS order_count,latest.text AS last_message,latest.created_at AS last_message_at,
+   (SELECT COUNT(*)::int FROM order_support_cases c JOIN orders o ON o.id=c.order_id WHERE o.customer_id=a.id AND c.status<>'closed') AS open_support_cases,
    CASE WHEN recent.id IS NOT NULL THEN json_build_object('id',recent.id,'status',recent.status,'game_id',recent.game_id,'name',recent.name,'uid',recent.uid) END AS latest_order,
    matched.details AS matched_order,
    (SELECT COUNT(*)::int FROM customer_chat_messages m WHERE m.room_id=r.id AND m.sender='customer' AND m.visibility='public' AND m.id>COALESCE((SELECT last_message_id FROM admin_chat_reads WHERE room_id=r.id AND admin_id=$2),0)) AS unread
@@ -92,10 +93,10 @@ export class AdminService{
     'read',COUNT(*) FILTER (WHERE last_message_at IS NOT NULL AND unread=0)::int) AS counts FROM matching
   ), listed AS (
    SELECT * FROM matching WHERE NOT $5::boolean OR unread>0
-   ORDER BY last_message_at DESC NULLS LAST,created_at DESC,id LIMIT 100
+   ORDER BY (open_support_cases>0) DESC,last_message_at DESC NULLS LAST,created_at DESC,id LIMIT 100
   )
   SELECT listed.*,totals.counts FROM totals LEFT JOIN listed ON TRUE
-  ORDER BY listed.last_message_at DESC NULLS LAST,listed.created_at DESC,listed.id`,['%'+term+'%',adminId,term,orderReference,unreadOnly]);
+  ORDER BY (listed.open_support_cases>0) DESC,listed.last_message_at DESC NULLS LAST,listed.created_at DESC,listed.id`,['%'+term+'%',adminId,term,orderReference,unreadOnly]);
   return{data:rows.filter(row=>row.id!==null).map(({counts,...customer})=>customer),counts:rows[0].counts};
  }
  async customer(id:string){

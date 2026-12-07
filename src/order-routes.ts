@@ -4,6 +4,8 @@ import { mkdir,writeFile,readFile,unlink } from 'node:fs/promises';
 import { resolve,join } from 'node:path';
 import { OrderService,OrderError,type PublishInput } from './orders.js';
 import { sessionToken } from './session.js';
+import { supportIssues, type SupportCaseInput } from './support-cases.js';
+import {chatAttachmentSchema,chatMessageBodyLimit,sendChatAttachment} from './chat-attachment.js';
 
 declare module 'fastify' {interface FastifyContextConfig {customerRoute?:boolean}}
 function token(req:FastifyRequest){return sessionToken(req);}
@@ -18,6 +20,10 @@ export function orderRoutes(app:FastifyInstance,orders:OrderService,adminConfigu
  const writeConfig={...publicConfig,rateLimit:{max:10,timeWindow:'1 minute'}};
  app.addContentTypeParser(['image/png','image/jpeg','application/pdf'],{parseAs:'buffer',bodyLimit:5*1024*1024},(_req,body,done)=>done(null,body));
  app.get('/shop/products',{config:{...publicConfig,rateLimit:{max:60,timeWindow:'1 minute'}}},async()=>({data:await orders.products()}));
+ app.get<{Params:{id:string}}>('/shop/products/:id',{
+  config:{...publicConfig,rateLimit:{max:60,timeWindow:'1 minute'}},
+  schema:{params:{type:'object',required:['id'],properties:{id:{type:'string',maxLength:100}}}},
+ },async(req,reply)=>reply.header('Cache-Control','no-store').send(await orders.publicProduct(req.params.id)));
  app.post<{Body:PublishInput&{confirmed_equivalent:boolean}}>('/admin/products',{
   schema:{body:{type:'object',required:['name','game_id','zone','offer_ids','confirmed_equivalent'],additionalProperties:false,properties:{
    name:{type:'string',minLength:1,maxLength:200},game_id:{type:'string'},zone:{type:'string'},
@@ -30,9 +36,22 @@ export function orderRoutes(app:FastifyInstance,orders:OrderService,adminConfigu
    reply.header('Cache-Control','private, no-store');
    return orders.paymentDetails(req.params.id,token(req));
   });
+  app.get<{Querystring:{order_id?:string}}>('/account/support-cases',{
+   config:publicConfig,schema:{querystring:{type:'object',additionalProperties:false,properties:{order_id:{type:'string',minLength:1,maxLength:100}}}},
+  },async(req,reply)=>reply.header('Cache-Control','private, no-store').send({data:await orders.supportCases.mine(token(req),req.query.order_id)}));
+  app.post<{Params:{id:string};Body:SupportCaseInput}>('/orders/:id/support-cases',{
+   config:writeConfig,bodyLimit:chatMessageBodyLimit,
+   schema:{body:{type:'object',additionalProperties:false,required:['issue','description','request_key'],properties:{
+    issue:{enum:[...supportIssues]},description:{type:'string',minLength:10,maxLength:4000},
+    request_key:{type:'string',pattern:'^[A-Za-z0-9_-]{16,100}$'},
+    attachment:chatAttachmentSchema,
+   }}},
+  },async(req,reply)=>reply.header('Cache-Control','private, no-store').code(201).send(await orders.supportCases.create(token(req),req.params.id,req.body)));
+  app.get<{Params:{caseId:string}}>('/account/support-cases/:caseId/attachment',{config:publicConfig},async(req,reply)=>
+   sendChatAttachment(reply,await orders.supportCases.customerAttachment(token(req),req.params.caseId)));
  }
  app.post<{Body:{product_id:string;player:Record<string,string>;expected_price_usd?:string}}>('/orders',{
-  config:writeConfig,schema:{body:{type:'object',additionalProperties:false,required:['product_id','player'],properties:{product_id:{type:'string',maxLength:100},expected_price_usd:{type:'string',pattern:'^[0-9]{1,8}[.][0-9]{2}$'},player:{type:'object',minProperties:1,maxProperties:2,additionalProperties:{type:'string',maxLength:32}}}}},
+  config:writeConfig,schema:{body:{type:'object',additionalProperties:false,required:['product_id','player'],properties:{product_id:{type:'string',maxLength:100},expected_price_usd:{type:'string',pattern:'^[0-9]{1,8}[.][0-9]{2}$'},player:{type:'object',maxProperties:2,additionalProperties:{type:'string',maxLength:128}}}}},
  },async(req,reply)=>{if(!acceptOrders)throw new OrderError(503,'Ordering is not enabled yet');const key=req.headers['idempotency-key'];if(typeof key!=='string')throw new OrderError(400,'Idempotency-Key is required');return reply.code(201).send(await orders.create({...req.body,token:token(req),idempotency_key:key}));});
  app.get<{Params:{id:string}}>('/orders/:id',{config:publicConfig},async(req,reply)=>reply.header('Cache-Control','private, no-store').send(await orders.read(req.params.id,token(req))));
  app.post<{Params:{id:string};Body:{text:string}}>('/orders/:id/messages',{

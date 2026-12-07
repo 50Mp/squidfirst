@@ -5,6 +5,7 @@ import type {AdminService} from './service.js';
 import {OrderError,slipIssueReasons,type SlipIssueInput} from '../orders.js';
 import {chatAttachmentSchema,chatMessageBodyLimit,sendChatAttachment,type ChatAttachmentInput} from '../chat-attachment.js';
 import type {SyncJobs} from '../operations/jobs.js';import type {Backups} from '../operations/backup.js';
+import {supportUpdates,type SupportCaseUpdate} from '../support-cases.js';
 export type AdminContext={auth:AdminAuth;service:AdminService;jobs?:SyncJobs;backups?:Backups;allowTelegramWebFrame?:boolean};
 declare module 'fastify'{interface FastifyContextConfig{adminRoute?:boolean}}
 const cookieToken=(req:FastifyRequest)=>{const match=/(?:^|;\s*)squid_admin_session=([A-Za-z0-9_-]+)/.exec(req.headers.cookie??'');return match?.[1]??'';};
@@ -30,6 +31,14 @@ export function adminRoutes(app:FastifyInstance,context:AdminContext){
  app.get<{Params:{id:string;fileId:string}}>('/admin/v1/orders/:id/receipts/:fileId',{config},async(req,reply)=>{const f=await service.receipt(req.params.id,req.params.fileId);return reply.header('X-Content-Type-Options','nosniff').header('Content-Disposition','inline; filename="receipt"').type(f.mime).send(await readFile(f.path));});
  app.get<{Querystring:{search?:string;unread_only?:string}}>('/admin/v1/customers',{config},async req=>service.customers(req.query.search,(await auth.authenticate(cookieToken(req))).id,req.query.unread_only==='true'));
  app.get<{Params:{id:string}}>('/admin/v1/customers/:id',{config},req=>service.customer(req.params.id));
+ app.get<{Params:{id:string}}>('/admin/v1/customers/:id/support-cases',{config},async req=>({data:await service.orders.supportCases.forCustomer(req.params.id)}));
+ app.get<{Params:{id:string;caseId:string}}>('/admin/v1/customers/:id/support-cases/:caseId/attachment',{config},async(req,reply)=>
+  sendChatAttachment(reply,await service.orders.supportCases.attachment(req.params.id,req.params.caseId)));
+ app.patch<{Params:{id:string;caseId:string};Body:SupportCaseUpdate}>('/admin/v1/customers/:id/support-cases/:caseId',{
+  config,schema:{body:{type:'object',additionalProperties:false,required:['status','expected_revision'],properties:{
+   status:{enum:[...supportUpdates]},expected_revision:{type:'integer',minimum:1,maximum:2147483646},
+  }}},
+ },async req=>service.orders.supportCases.update(await auth.authenticate(cookieToken(req)),req.params.id,req.params.caseId,req.body));
  app.get<{Params:{id:string};Querystring:{after?:string;before?:string}}>('/admin/v1/customers/:id/chat',{config},req=>service.chatHistory(req.params.id,req.query.after,req.query.before));
  app.get<{Params:{id:string;messageId:string}}>('/admin/v1/customers/:id/chat/:messageId/attachment',{config},async(req,reply)=>
   sendChatAttachment(reply,await service.chatAttachment(req.params.id,req.params.messageId)));

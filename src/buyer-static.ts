@@ -6,6 +6,10 @@ export function buyerStatic(app:FastifyInstance){
     ['', 'index.html','text/html; charset=utf-8'],
     ['app.js','app.js','text/javascript; charset=utf-8'],
     ['app.css','app.css','text/css; charset=utf-8'],
+    ['slip-recovery.css','slip-recovery.css','text/css; charset=utf-8'],
+    ['slip-mascot.jpg','slip-mascot.jpg','image/jpeg'],
+    ['slip-noto-thai.woff2','slip-noto-thai.woff2','font/woff2'],
+    ['slip-noto-latin.woff2','slip-noto-latin.woff2','font/woff2'],
     ['mlbb.webp','mlbb.webp','image/webp'],
     ['free-fire.webp','free-fire.webp','image/webp'],
   ] as const;

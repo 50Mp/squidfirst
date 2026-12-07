@@ -113,6 +113,38 @@ test('customer checkout and admin fulfillment share a durable order record',asyn
   let order=await detail();
   assert.equal(order.status,'payment_review');
   assert.deepEqual((await app.inject({url:order.receipts[0].url,headers:admin})).rawPayload,png);
+  const originalReceiptId=order.receipts[0].id;
+  const slipIssue={reason:'blurry_slip',customer_message:'กรุณาแนบสลิปที่เห็นเวลาชำระชัดเจน'};
+  const rejected=await app.inject({method:'POST',url:detailUrl+'/actions',headers:admin,payload:{
+   action:'issue',expected_revision:order.revision,idempotency_key:randomUUID(),slip_issue:slipIssue,
+  }});
+  assert.equal(rejected.statusCode,200,rejected.body);
+  const buyerDetail=async()=>{
+   const result=await app!.inject({url:`/orders/${id}`,headers:buyer});
+   assert.equal(result.statusCode,200,result.body);
+   return result.json();
+  };
+  const buyerIssue=await buyerDetail();
+  assert.equal(buyerIssue.status,'issue');
+  assert.deepEqual(buyerIssue.slip_issue,slipIssue);
+  const replacement=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l3sAAAAASUVORK5CYII=','base64');
+  const reupload=await app.inject({method:'POST',url:`/orders/${id}/receipts`,headers:{...buyer,'content-type':'image/png'},payload:replacement});
+  assert.equal(reupload.statusCode,201,reupload.body);
+  const buyerReview=await buyerDetail();
+  order=await detail();
+  for(const view of [buyerReview,order]){
+   assert.equal(view.id,id);
+   assert.equal(view.status,'payment_review');
+   assert.equal(view.payment_verified,false);
+   assert.equal(view.slip_issue,null);
+   assert.equal(view.receipts.length,2);
+  }
+  const newReceipt=order.receipts.find((receipt:{id:string})=>receipt.id!==originalReceiptId);
+  assert.ok(newReceipt);
+  assert.ok(buyerReview.receipts.some((receipt:{id:string})=>receipt.id===newReceipt.id));
+  const downloaded=await app.inject({url:newReceipt.url,headers:admin});
+  assert.equal(downloaded.statusCode,200,downloaded.body);
+  assert.deepEqual(downloaded.rawPayload,replacement);
   for(const [action,status] of [['approve','paid'],['accept','accepted'],['start','processing'],['complete','completed']]){
    const result=await app.inject({method:'POST',url:detailUrl+'/actions',headers:admin,payload:{action,expected_revision:order.revision,idempotency_key:randomUUID()}});
    assert.equal(result.statusCode,200,result.body);
@@ -121,7 +153,8 @@ test('customer checkout and admin fulfillment share a durable order record',asyn
    if(status==='paid'){
     const rejected=await app.inject({method:'POST',url:`/orders/${id}/receipts`,headers:{...buyer,'content-type':'image/png'},payload:png});
     assert.equal(rejected.statusCode,409,rejected.body);
-    assert.equal((await detail()).receipts.length,1);
+    const unchanged=await detail();
+    assert.deepEqual(unchanged.receipts.map((receipt:{id:string})=>receipt.id),[newReceipt.id,originalReceiptId]);
    }
   }
   const history=await app.inject({url:'/orders',headers:buyer});
@@ -131,6 +164,6 @@ test('customer checkout and admin fulfillment share a durable order record',asyn
  const restored=await openDatabase(url);
  try{
   assert.deepEqual((await restored.query('SELECT status,payment_verified FROM orders WHERE id=$1',[id])).rows,[{status:'completed',payment_verified:true}]);
-  assert.equal((await restored.query('SELECT COUNT(*)::int AS count FROM admin_audit WHERE entity_id=$1',[id])).rows[0].count,4);
+  assert.equal((await restored.query('SELECT COUNT(*)::int AS count FROM admin_audit WHERE entity_id=$1',[id])).rows[0].count,5);
  }finally{await restored.close();await rm(root,{recursive:true,force:true});}
 });

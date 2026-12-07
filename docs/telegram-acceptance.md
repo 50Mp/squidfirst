@@ -13,6 +13,7 @@ Owner chose to reuse `@SquidfirstBot` for a controlled test window on 2026-11-24
 
 ```powershell
 npm run build:admin -- --outDir ../data/telegram-acceptance/admin-ui/dist
+npm run build --prefix admin-expo
 node --import tsx scripts/run-telegram-acceptance.ts --prepare --reuse-existing-bot
 node --import tsx scripts/run-telegram-acceptance.ts --serve --reuse-existing-bot
 node --import tsx scripts/run-telegram-acceptance.ts --report --reuse-existing-bot
@@ -58,3 +59,15 @@ Save the configured owner's original chat menu before changing it to `https://ad
 - Completion case ends in short ID `0805bb588a`: payment review with simulated receipt, no verified payment or notifications yet.
 - Expiry case ends in short ID `5862ab9f1a`: cancelled by startup maintenance after its creation time exceeded fifteen minutes, no notifications. This proves overdue restart handling; it is not a continuously observed fifteen-minute iPhone test.
 - Runtime is currently serving the test admin with Telegram transport off. The owner's bot menu is unchanged. iPhone session/keyboard flow, actual completion delivery and live callbacks remain unverified.
+
+## Evidence — 2026-12-07
+
+- Reconnected the existing tunnel and restarted the isolated acceptance runtime on loopback port 3200 with Telegram transport off. The existing bot menu opens the Expo build at `/admin-app-expo/`. The acceptance runtime serves that build alongside `/admin-app/`.
+- Both Admin builds allow framing by `https://web.telegram.org` in the acceptance runtime. Owner session checks still apply to the Admin API. Anonymous `/admin/v1/me` returned 401, and the public `/acceptance/report` URL returned 404.
+- Opened the live bot menu in Telegram Web. The Expo overview loaded with the test account. “ดูออเดอร์ทั้งหมด” opened the Admin order queue inside the same Mini App. Physical iPhone acceptance remains pending.
+
+### ทดสอบแนบสลิปใหม่ผ่าน Telegram Web
+
+- สร้าง Flutter Web ตามคู่มือ Buyer แล้วเปิด acceptance runtime ด้วย `--serve --reuse-existing-bot --expo --buyer-flutter-web` โหมดนี้ปิด Telegram transport และใช้ฐานข้อมูลแยกตามเดิม
+- Buyer Flutter เปิดที่ `http://127.0.0.1:3200/buyer-flutter/` โหมดทดสอบเขียน token อายุหนึ่งชั่วโมงของบัญชี fixture ไว้ใน `data/telegram-acceptance/runtime.json` ที่ Git ไม่ติดตาม ใช้ token ใน cookie `squid_session` ของเบราว์เซอร์ทดสอบบน loopback เท่านั้น ตัว Tunnel เผยแพร่เฉพาะเส้นทาง Admin
+- 7 ธันวาคม 2026 ผ่านด้วยออเดอร์ `da70de90-3ba0-4eec-8467-be86cd6e6835` Admin ใช้ Telegram จริงเลือก “ภาพไม่ชัด” แล้ว Buyer Flutter เห็นเหตุผลและส่งรูปทดแทน Admin เปิดสลิปใหม่ขนาดเต็มใน Telegram และยังเห็น “รอตรวจสลิป” ของออเดอร์เดิม หลักฐานใหม่ `a8474029-69f2-47aa-9aac-d9cc71486091` ใช้รูปที่ระบุว่าเป็นการทดสอบและไม่มีการโอนเงินจริง

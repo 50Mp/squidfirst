@@ -12,7 +12,8 @@ const designPreview=process.argv.includes('--design-preview');
 if(preview&&designPreview)throw new Error('Select only one preview mode');
 const expoOverview=process.argv.includes('--expo-overview');
 if(expoOverview&&!designPreview)throw new Error('--expo-overview requires --design-preview');
-const port=designPreview?Number(process.env.SQUID_DESIGN_PREVIEW_PORT??3103):preview?3102:3101;
+const buyerFlutterWeb=process.argv.includes('--buyer-flutter-web');
+const port=designPreview?Number(process.env.SQUID_DESIGN_PREVIEW_PORT??3103):preview?3102:buyerFlutterWeb?Number(process.env.SQUID_BUYER_TEST_PORT??3101):3101;
 const host=(designPreview?'localhost':'127.0.0.1')+':'+port;
 const origin='http://'+host;
 const previewRoot=fileURLToPath(new URL('../../artifacts/local-preview/',import.meta.url));
@@ -60,7 +61,17 @@ if(preview||(designPreview&&!persistent&&!expoOverview)||process.env.SQUID_LOCAL
  process.chdir(previewRoot);
 }
 process.env.PUBLIC_ORIGIN=origin;
-const app=buildApp(repo,'fake-internal-key',orders,dir,designPreview,accounts,chat,{auth,service,backups});
+const app=buildApp(repo,'fake-internal-key',orders,dir,designPreview||buyerFlutterWeb,accounts,chat,{auth,service,backups});
+if(buyerFlutterWeb){
+ const root=fileURLToPath(new URL('../../buyer-flutter/build/web/',import.meta.url));
+ app.register(async preview=>{
+  preview.addHook('onRoute',route=>{route.config={...route.config,customerRoute:true};});
+  preview.register(fastifyStatic,{root,prefix:'/buyer-flutter/',decorateReply:false,setHeaders(res){
+   res.header('Cache-Control','no-store');
+   res.header('X-Content-Type-Options','nosniff');
+  }});
+ });
+}
 if(expoOverview){
  const root=fileURLToPath(new URL('../../admin-expo/dist/',import.meta.url));
  serveAdminExpo(app,root);

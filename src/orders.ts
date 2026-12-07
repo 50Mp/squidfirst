@@ -6,8 +6,9 @@ import type {AdminActor} from './admin/contracts.js';
 import {appendAudit} from './admin/audit.js';
 import {resolveEffectiveFxRate} from './operations/settings.js';
 import {recordAdminChatMessage} from './chat-message-record.js';
+import { SupportCases } from './support-cases.js';
 
-export class OrderError extends Error { constructor(public statusCode:number,message:string){super(message);} }
+export class OrderError extends Error { constructor(public statusCode:number,message:string,public code?:string,public fields?:string[]){super(message);} }
 const hash=(text:string)=>createHash('sha256').update(text).digest('hex');
 const requireToken=(token:string)=>{if(!/^[A-Za-z0-9_-]{43,128}$/.test(token))throw new OrderError(401,'Invalid order access token');};
 const paymentWindowMinutes=15;
@@ -26,7 +27,10 @@ export function allowedOrderActions(status:string,verified:boolean){
  if(status==='issue')return verified?['resume','refund']:['cancel'];return[];
 }
 export class OrderService {
- constructor(private db:Database,private rate:(sql?:SQL)=>Promise<StoredRate|null>,private accounts?:Accounts,private telegramActor?:()=>Promise<AdminActor>){}
+ readonly supportCases: SupportCases;
+ constructor(private db:Database,private rate:(sql?:SQL)=>Promise<StoredRate|null>,private accounts?:Accounts,private telegramActor?:()=>Promise<AdminActor>){
+  this.supportCases=new SupportCases(db,accounts);
+ }
  async init(){
   for(const sql of [
    `CREATE TABLE IF NOT EXISTS shop_products(id TEXT PRIMARY KEY,name TEXT NOT NULL,game_id TEXT NOT NULL,zone TEXT NOT NULL,markup_bps INTEGER NOT NULL CHECK(markup_bps BETWEEN 0 AND 10000),published BOOLEAN NOT NULL DEFAULT TRUE)`,
@@ -56,6 +60,7 @@ export class OrderService {
     WHERE state IN ('pending','sending')
       AND NOT(kind='status' AND payload->>'status'='completed')`,
   ])await this.db.query(sql);
+  await this.supportCases.init();
  }
  private async enqueue(tx:SQL,id:string,kind:string,payload:unknown){await tx.query('INSERT INTO telegram_outbox(id,order_id,kind,payload) VALUES($1,$2,$3,$4)',[randomUUID(),id,kind,JSON.stringify(payload)]);}
  private async owned(tx:SQL,id:string,token:string,lock=false){
@@ -81,20 +86,20 @@ export class OrderService {
  }
  private async quote(tx:SQL,id:string,rate:StoredRate|null,allowUnpublished=false,override?:QuoteOverride){
   const product=(await tx.query('SELECT p.*,g.required_fields FROM shop_products p LEFT JOIN games g ON g.id=p.game_id WHERE p.id=$1 AND (p.published=TRUE OR $2)',[id,allowUnpublished])).rows[0];
-  if(!product)throw new OrderError(404,'Product not found');
-  if(!Array.isArray(product.required_fields))throw new OrderError(409,'Game settings unavailable');
+  if(!product)throw new OrderError(404,'Product not found','product_unavailable');
+  if(!Array.isArray(product.required_fields))throw new OrderError(409,'Game settings unavailable','product_unavailable');
   if(override)Object.assign(product,override);
   const game=(await tx.query('SELECT enabled FROM game_settings WHERE game_id=$1',[product.game_id])).rows[0],zone=(await tx.query('SELECT enabled FROM zone_settings WHERE game_id=$1 AND zone=$2',[product.game_id,product.zone])).rows[0];
-  if(game?.enabled===false||zone?.enabled===false)throw new OrderError(409,'Game or zone is disabled');
+  if(game?.enabled===false||zone?.enabled===false)throw new OrderError(409,'Game or zone is disabled','product_unavailable');
   if(product.use_default_markup){const settings=(await tx.query("SELECT value FROM operational_settings WHERE id='pricing'")).rows[0];product.markup_bps=settings?.value.default_markup_bps??1000;}
-  if(!rate)throw new OrderError(409,'USD exchange rate unavailable');
-   if(product.strategy==='fixed_offer'&&!product.fixed_offer_id)throw new OrderError(409,'Fixed supplier unavailable');
+  if(!rate)throw new OrderError(409,'USD exchange rate unavailable','quote_unavailable');
+   if(product.strategy==='fixed_offer'&&!product.fixed_offer_id)throw new OrderError(409,'Fixed supplier unavailable','product_unavailable');
    const offer=(await tx.query(`SELECT p.* FROM packages p JOIN source_settings s ON s.source_id=p.source_id AND s.enabled=TRUE WHERE (($5::text[] IS NULL AND EXISTS(SELECT 1 FROM shop_product_offers m WHERE m.product_id=$1 AND m.offer_id=p.id)) OR p.id=ANY($5::text[])) AND p.active=TRUE AND p.game_id=$2 AND p.zone=$3 AND p.currency='LAK' AND ($4::text IS NULL OR p.id=$4) ORDER BY p.price,p.id LIMIT 1`,[id,product.game_id,product.zone,product.strategy==='fixed_offer'?product.fixed_offer_id:null,override?.offer_ids??null])).rows[0];
-  if(!offer)throw new OrderError(409,'No supported supplier available');
+  if(!offer)throw new OrderError(409,'No supported supplier available','product_unavailable');
   const {units,scale}=validateDecimal(rate.lak_per_usd);
   const numerator=BigInt(offer.price)*scale*100n*BigInt(10000+product.markup_bps),denominator=units*10000n;
   const cents=Number((numerator+denominator-1n)/denominator);
-  if(!Number.isSafeInteger(cents)||cents<1||cents>2147483647)throw new OrderError(409,'Invalid selling price');
+  if(!Number.isSafeInteger(cents)||cents<1||cents>2147483647)throw new OrderError(409,'Invalid selling price','quote_unavailable');
   const publicQuote={id:product.id,name:product.name,game_id:product.game_id,zone:product.zone,price_usd:`${Math.floor(cents/100)}.${String(cents%100).padStart(2,'0')}`,currency:'USD',required_fields:product.required_fields as string[]};
   return{product,offer,cents,publicQuote,rate};
  }
@@ -102,6 +107,9 @@ export class OrderService {
   const rate=await this.rate(),ids=(await this.db.query('SELECT id FROM shop_products WHERE published=TRUE ORDER BY name,id LIMIT 200')).rows;
   const result=[];for(const row of ids){try{result.push((await this.quote(this.db,row.id,rate)).publicQuote);}catch(e){if(!(e instanceof OrderError)||e.statusCode!==409)throw e;}}
   return result;
+ }
+ async publicProduct(id:string){
+  return (await this.quote(this.db,id,await this.rate())).publicQuote;
  }
  async previewProduct(id:string,rate?:StoredRate|null,override?:QuoteOverride){
   if(override&&(!Number.isInteger(override.markup_bps)||override.markup_bps<0||override.markup_bps>10000||typeof override.use_default_markup!=='boolean'||!['auto_cheapest','fixed_offer'].includes(override.strategy)||override.offer_ids&&(!Array.isArray(override.offer_ids)||!override.offer_ids.length||override.offer_ids.length>50||override.offer_ids.some(id=>typeof id!=='string'||id.length>100))))throw new OrderError(400,'Invalid preview');
@@ -126,9 +134,11 @@ export class OrderService {
    await tx.query('SELECT game_id,zone FROM zone_settings ORDER BY game_id,zone FOR SHARE');
    await tx.query('SELECT id FROM shop_products WHERE id=$1 FOR SHARE',[input.product_id]);
    const q=await this.quote(tx,input.product_id,await resolveEffectiveFxRate(tx,fallbackRate));
-   if(input.expected_price_usd!==undefined&&q.publicQuote.price_usd!==input.expected_price_usd)throw new OrderError(409,'Selling price changed');
+   if(input.expected_price_usd!==undefined&&q.publicQuote.price_usd!==input.expected_price_usd)throw new OrderError(409,'Selling price changed','selling_price_changed');
    const required=[...q.publicQuote.required_fields] as string[];
-   if(Object.keys(player).length!==required.length||required.some(k=>typeof player[k]!=='string'||!/^\d{1,32}$/.test(player[k])))throw new OrderError(400,'Invalid player UID/Zone ID');
+   if(Object.keys(player).some(field=>!required.includes(field)))throw new OrderError(400,'Invalid player UID/Zone ID','recipient_schema_changed');
+   const invalid=required.filter(field=>typeof player[field]!=='string'||!/^\d{1,32}$/.test(player[field]));
+   if(invalid.length)throw new OrderError(400,'Invalid player UID/Zone ID','recipient_invalid',invalid);
    const orderId=randomUUID();
    const publicSnapshot={...q.publicQuote,player};
    const internal={source_id:q.offer.source_id,source_url:q.offer.source_url,offer_id:q.offer.id,variant_id:q.offer.variant_id,cost_lak:q.offer.price,fx_rate_id:q.rate.id,lak_per_usd:q.rate.lak_per_usd,markup_bps:q.product.markup_bps,customer_id:customer?.id,chat_room_id:customer?.room_id};

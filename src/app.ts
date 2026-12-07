@@ -27,7 +27,7 @@ export function buildApp(repo: Repository, apiKey?: string,orders?:OrderService,
   if(admin){app.register(async routes=>adminRoutes(routes,admin));adminStatic(app,undefined,admin.allowTelegramWebFrame);}
   if(orders&&accounts&&chat)buyerStatic(app);
   app.setErrorHandler((error, request, reply) => {
-    if(error instanceof OrderError)return reply.code(error.statusCode).send({error:error.message});
+    if(error instanceof OrderError)return reply.code(error.statusCode).send({error:error.message,...(error.code?{code:error.code}:{}),...(error.fields?{fields:error.fields}:{})});
     if (error instanceof Error && 'validation' in error) return reply.code(400).send({ error: 'Invalid request' });
     if(error instanceof Error && 'statusCode' in error && typeof error.statusCode==='number' && [413,415,429].includes(error.statusCode))return reply.code(error.statusCode).send({error:'Request size, type or rate limit exceeded'});
     request.log.error(error);
