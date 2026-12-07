@@ -64,7 +64,7 @@ Save the configured owner's original chat menu before changing it to `https://ad
 
 - Reconnected the existing tunnel and restarted the isolated acceptance runtime on loopback port 3200 with Telegram transport off. The existing bot menu opens the Expo build at `/admin-app-expo/`. The acceptance runtime serves that build alongside `/admin-app/`.
 - Both Admin builds allow framing by `https://web.telegram.org` in the acceptance runtime. Owner session checks still apply to the Admin API. Anonymous `/admin/v1/me` returned 401, and the public `/acceptance/report` URL returned 404.
-- Opened the live bot menu in Telegram Web. The Expo overview loaded with the test account. “ดูออเดอร์ทั้งหมด” opened the Admin order queue inside the same Mini App. Physical iPhone acceptance remains pending.
+- Opened the live bot menu in Telegram Web. The Expo overview loaded with the test account. “ดูออเดอร์ทั้งหมด” opened the Admin order queue inside the same Mini App.
 
 ### ทดสอบแนบสลิปใหม่ผ่าน Telegram Web
 
@@ -76,4 +76,4 @@ Save the configured owner's original chat menu before changing it to `https://ad
 
 - เจ้าของร้านยืนยันว่ากดขอให้ส่งสลิปใหม่บน iPhone สำหรับออเดอร์ `#86cd6e6835` ระบบบันทึก `order.issue` จาก Mini App และเปลี่ยนสถานะเป็น `issue` ที่ revision 5
 - Buyer Flutter Web บน loopback เห็นเหตุผล “ภาพไม่ชัด” และส่งไฟล์จำลอง `6db6c31b-b197-42da-8540-22a152739154` เข้ารายการเดิม ตรวจแล้วว่าไฟล์ที่ดาวน์โหลดตรงกับที่ส่ง และสถานะกลับเป็น `payment_review` โดยยังไม่ยืนยันชำระเงิน
-- รอเจ้าของร้านยืนยันการเปิดภาพสลิปใหม่ขนาดเต็มบน iPhone
+- เจ้าของร้านยืนยันว่าเปิดสลิปใบล่าสุดบน iPhone แล้วเห็นข้อความ “TEST ONLY - REPLACEMENT SLIP” ผ่านการตรวจโฟลว์ตีกลับและเปิดสลิปใหม่ใน Telegram บน iPhone โดยใช้ Buyer Flutter Web บน loopback เป็นฝั่งส่งหลักฐาน
