@@ -71,3 +71,9 @@ Save the configured owner's original chat menu before changing it to `https://ad
 - สร้าง Flutter Web ตามคู่มือ Buyer แล้วเปิด acceptance runtime ด้วย `--serve --reuse-existing-bot --expo --buyer-flutter-web` โหมดนี้ปิด Telegram transport และใช้ฐานข้อมูลแยกตามเดิม
 - Buyer Flutter เปิดที่ `http://127.0.0.1:3200/buyer-flutter/` โหมดทดสอบเขียน token อายุหนึ่งชั่วโมงของบัญชี fixture ไว้ใน `data/telegram-acceptance/runtime.json` ที่ Git ไม่ติดตาม ใช้ token ใน cookie `squid_session` ของเบราว์เซอร์ทดสอบบน loopback เท่านั้น ตัว Tunnel เผยแพร่เฉพาะเส้นทาง Admin
 - 7 ธันวาคม 2026 ผ่านด้วยออเดอร์ `da70de90-3ba0-4eec-8467-be86cd6e6835` Admin ใช้ Telegram จริงเลือก “ภาพไม่ชัด” แล้ว Buyer Flutter เห็นเหตุผลและส่งรูปทดแทน Admin เปิดสลิปใหม่ขนาดเต็มใน Telegram และยังเห็น “รอตรวจสลิป” ของออเดอร์เดิม หลักฐานใหม่ `a8474029-69f2-47aa-9aac-d9cc71486091` ใช้รูปที่ระบุว่าเป็นการทดสอบและไม่มีการโอนเงินจริง
+
+### ตรวจจาก iPhone จริงร่วมกับเจ้าของร้าน
+
+- เจ้าของร้านยืนยันว่ากดขอให้ส่งสลิปใหม่บน iPhone สำหรับออเดอร์ `#86cd6e6835` ระบบบันทึก `order.issue` จาก Mini App และเปลี่ยนสถานะเป็น `issue` ที่ revision 5
+- Buyer Flutter Web บน loopback เห็นเหตุผล “ภาพไม่ชัด” และส่งไฟล์จำลอง `6db6c31b-b197-42da-8540-22a152739154` เข้ารายการเดิม ตรวจแล้วว่าไฟล์ที่ดาวน์โหลดตรงกับที่ส่ง และสถานะกลับเป็น `payment_review` โดยยังไม่ยืนยันชำระเงิน
+- รอเจ้าของร้านยืนยันการเปิดภาพสลิปใหม่ขนาดเต็มบน iPhone
